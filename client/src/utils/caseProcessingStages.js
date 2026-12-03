@@ -54,6 +54,25 @@ export function shortStageLabel(label) {
   return n ? STAGE_LABEL_BY_NUMBER[n] || String(label || '').trim() : String(label || '').trim();
 }
 
+/** סטטוס הכיס אחרי לחיצה על «חידוש עתידי», כל עוד לא התחיל שלב עיבוד */
+export const FUTURE_RENEWAL_POCKET_STATUS = 'נועד לחידוש עתידי';
+
+/**
+ * סטטוס הכיס להצגה.
+ * שלב עיבוד שהוגדר גובר. בלי שלב, כיס בחידוש עתידי לא מוצג כ«בתהליך».
+ */
+export function pocketStatusLabel(c) {
+  if (!c) return 'בתהליך';
+  const marked = explicitStageNumberFromLabel(c.detailedAdminStatus);
+  if (marked) return STAGE_LABEL_BY_NUMBER[marked] || shortStageLabel(c.detailedAdminStatus);
+  const raw = String(c.detailedAdminStatus || '').trim();
+  if (raw) return raw;
+  if (c.futureRenewalScheduled === true) return FUTURE_RENEWAL_POCKET_STATUS;
+  if (c.status === 'approved') return 'הכייס אושר';
+  if (c.status === 'rejected' || c.status === 'closed') return 'הכייס סגור';
+  return 'בתהליך';
+}
+
 /**
  * @returns {number} 0–5
  */

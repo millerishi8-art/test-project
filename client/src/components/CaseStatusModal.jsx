@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { explicitStageNumberFromLabel, getCaseStageToneClass, PROCESSING_STAGE_OPTIONS, shortStageLabel } from '../utils/caseProcessingStages';
+import { explicitStageNumberFromLabel, getCaseStageToneClass, pocketStatusLabel, PROCESSING_STAGE_OPTIONS } from '../utils/caseProcessingStages';
 import CaseProcessingTimer from './CaseProcessingTimer';
 import CaseApprovalFields from './CaseApprovalFields';
 import '../styles/caseStageTones.css';
@@ -14,16 +14,7 @@ function isStageActive(caseItem, stageNum) {
 }
 
 function currentStageLabel(c) {
-  if (!c) return 'בתהליך';
-  const short = shortStageLabel(c.detailedAdminStatus);
-  if (short) return short;
-  return (
-    c.status === 'approved'
-      ? 'הכייס אושר'
-      : c.status === 'rejected' || c.status === 'closed'
-        ? 'הכייס סגור'
-        : 'בתהליך'
-  );
+  return pocketStatusLabel(c);
 }
 
 function benefitTitle(type) {

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { explicitStageNumberFromLabel, getCaseStageToneClass, PROCESSING_STAGE_OPTIONS, shortStageLabel } from '../utils/caseProcessingStages';
+import { explicitStageNumberFromLabel, getCaseStageToneClass, pocketStatusLabel, PROCESSING_STAGE_OPTIONS } from '../utils/caseProcessingStages';
 import CaseProcessingTimer from '../components/CaseProcessingTimer';
 import CaseApprovalFields from '../components/CaseApprovalFields';
 import '../styles/caseStageTones.css';
@@ -158,9 +158,7 @@ const AdminCaseProcessing = () => {
     submitProcessing(rejectionModal.caseItem.id, 4, reason);
   };
 
-  const currentStageLabel = (c) =>
-    shortStageLabel(c.detailedAdminStatus) ||
-    (c.status === 'approved' ? 'הכייס אושר' : c.status === 'rejected' || c.status === 'closed' ? 'הכייס סגור' : 'בתהליך');
+  const currentStageLabel = (c) => pocketStatusLabel(c);
 
   if (loading) {
     return (

@@ -14,7 +14,7 @@ import {
   PROCESSING_STAGE_OPTIONS,
   LEGACY_STAGE_LABELS_HE,
   explicitStageNumberFromLabel,
-  shortStageLabel,
+  pocketStatusLabel,
 } from '../utils/caseProcessingStages';
 import '../styles/caseStageTones.css';
 import './AdminPanel.css';
@@ -83,6 +83,22 @@ function daysUntilRenewal(value) {
   const from = new Date(`${today}T12:00:00.000Z`).getTime();
   const to = new Date(`${target}T12:00:00.000Z`).getTime();
   return Math.round((to - from) / (24 * 60 * 60 * 1000));
+}
+
+/** שבוע לפני תאריך החידוש הקייס חוזר לראש הרשימה הרגילה */
+const RENEWAL_RETURN_TO_LIST_DAYS = 7;
+
+/**
+ * מיקום ברשימת הקייסים אחרי «חידוש עתידי».
+ * 0 = שבוע לפני התאריך (או שהתאריך כבר עבר) — בראש הרשימה.
+ * 1 = קייס רגיל.
+ * 2 = חידוש עתידי שעוד רחוק — בסוף הרשימה.
+ */
+function futureRenewalListRank(c) {
+  if (c?.futureRenewalScheduled !== true || c.isRenewed || isCreditAgreementCase(c)) return 1;
+  const days = daysUntilRenewal(c.renewalDate);
+  if (days != null && days <= RENEWAL_RETURN_TO_LIST_DAYS) return 0;
+  return 2;
 }
 
 function formatRenewalDay(value) {
@@ -352,13 +368,18 @@ const AdminPanel = () => {
   };
 
   const caseShareProps = (caseItem, name) => {
-    const stage = shortStageLabel(caseItem.detailedAdminStatus);
     const renewal = formatRenewalDay(caseItem.renewalDate);
+    const hasStage = Boolean(String(caseItem.detailedAdminStatus || '').trim());
+    const statusText = hasStage
+      ? pocketStatusLabel(caseItem)
+      : caseItem.futureRenewalScheduled === true
+        ? 'נועד לחידוש עתידי'
+        : statusLabel(caseItem.status);
     return {
       title: `כייס של ${name || caseItem.personalDetails?.fullName || 'לקוח'}`,
       lines: [
         `סוג: ${getBenefitTitle(caseItem.benefitType)}`,
-        `סטטוס: ${stage || statusLabel(caseItem.status)}`,
+        `סטטוס: ${statusText}`,
         renewal !== '–' ? `חידוש: ${renewal}` : '',
       ],
       url: `${window.location.origin}/admin/cases/${caseItem.id}`,
@@ -415,6 +436,8 @@ const AdminPanel = () => {
       : casesWithRenewal.filter((c) => c.renewalStatus === casesFilter)
   ).filter((c) => caseMatchesSearch(c, caseSearchQuery) && caseMatchesStatus(c));
   const sortedCases = [...filteredCases].sort((a, b) => {
+    const rankDiff = futureRenewalListRank(a) - futureRenewalListRank(b);
+    if (rankDiff !== 0) return rankDiff;
     const aTime = new Date(a.createdAt || 0).getTime();
     const bTime = new Date(b.createdAt || 0).getTime();
     const aMs = Number.isNaN(aTime) ? 0 : aTime;
