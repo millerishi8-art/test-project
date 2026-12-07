@@ -1,5 +1,5 @@
 import { readUsers, findUserById, findUserByEmail, updateUserById, deleteUserById } from '../models/User.js';
-import { readCases, findCaseById, findCasesByUserId, updateCase, deleteCase, deleteCasesByIds } from '../models/Case.js';
+import { readCases, findCaseById, findCasesByUserId, updateCase, deleteCase, deleteCasesByIds, isStaffAgreementRecord } from '../models/Case.js';
 import { readPayouts, createPayout } from '../models/Payout.js';
 import { DEFAULT_UNKNOWN, CASE_STATUS, RENEWAL_MONTHS } from '../components/constants.js';
 import {
@@ -60,7 +60,7 @@ export const getCaseById = async (req, res) => {
   try {
     const { id } = req.params;
     const caseData = await findCaseById(id);
-    if (!caseData) {
+    if (!caseData || isStaffAgreementRecord(caseData)) {
       return res.status(404).json({ error: 'תיק לא נמצא' });
     }
     if (caseDeskDenied(req, res, caseData)) return;

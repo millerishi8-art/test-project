@@ -2,6 +2,11 @@ import { getSupabaseAdmin } from '../db/supabaseClient.js';
 
 const TABLE = 'app_cases';
 
+export function isStaffAgreementRecord(row) {
+  const id = String(row?.id || '');
+  return id.startsWith('staff-agreement-') || row?.recordType === 'staff_agreement' || row?.benefitType === 'staff_agreement';
+}
+
 /** JSONB `data` first, then non-null table columns (same idea as app_users). */
 function rowToCase(row) {
   if (!row) return null;
@@ -25,7 +30,7 @@ export const readCases = async () => {
     const sb = getSupabaseAdmin();
     const { data, error } = await sb.from(TABLE).select('*').order('id');
     if (error) throw error;
-    return (data || []).map(rowToCase);
+    return (data || []).map(rowToCase).filter((row) => row && !isStaffAgreementRecord(row));
   } catch (error) {
     console.error('Error reading cases from DB:', error);
     return [];
@@ -48,7 +53,7 @@ export const findCasesByUserId = async (userId) => {
     const sb = getSupabaseAdmin();
     const { data, error } = await sb.from(TABLE).select('*').eq('user_id', userId);
     if (error) throw error;
-    return (data || []).map(rowToCase);
+    return (data || []).map(rowToCase).filter((row) => row && !isStaffAgreementRecord(row));
   } catch (error) {
     return [];
   }

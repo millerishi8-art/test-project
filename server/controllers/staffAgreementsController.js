@@ -1,8 +1,8 @@
-import { readUsers, findUserByEmail, mergeUserExtraData } from '../models/User.js';
+import { readUsers } from '../models/User.js';
+import { readStaffAgreementMap, saveStaffAgreement } from '../models/StaffAgreement.js';
 import {
   isSuperAdminEmail,
   getSecondaryAdminEmails,
-  getSuperAdminEmail,
 } from '../utils/adminEmails.js';
 import { isUserRoleAdmin } from '../components/constants.js';
 import { getInitials } from '../utils/initials.js';
@@ -137,31 +137,8 @@ function toStored(agreement) {
   };
 }
 
-async function persistAgreement(email, agreement) {
-  const stored = toStored(agreement);
-  const user = await findUserByEmail(email);
-  if (user?.id) {
-    await mergeUserExtraData(user.id, { staffAgreement: stored });
-    await clearVaultKey(email);
-    return;
-  }
-  const primary = await findUserByEmail(getSuperAdminEmail());
-  if (!primary?.id) {
-    const err = new Error('NO_PRIMARY');
-    err.code = 'NO_PRIMARY';
-    throw err;
-  }
-  const vault = { ...(primary.staffAgreementVault || {}) };
-  vault[email] = stored;
-  await mergeUserExtraData(primary.id, { staffAgreementVault: vault });
-}
-
-async function clearVaultKey(email) {
-  const primary = await findUserByEmail(getSuperAdminEmail());
-  if (!primary?.id || !primary.staffAgreementVault || !primary.staffAgreementVault[email]) return;
-  const vault = { ...primary.staffAgreementVault };
-  delete vault[email];
-  await mergeUserExtraData(primary.id, { staffAgreementVault: vault });
+async function persistAgreement(email, agreement, ownerUserId) {
+  await saveStaffAgreement(email, toStored(agreement), ownerUserId);
 }
 
 function rosterFrom(users) {
@@ -209,10 +186,15 @@ export const listStaffAgreements = async (req, res) => {
     const isPrimary = isSuperAdminEmail(viewer);
     const users = await readUsers();
     const primary = users.find((user) => isSuperAdminEmail(user?.email)) || null;
+    const saved = await readStaffAgreementMap();
     const { people } = rosterFrom(users);
     const visible = isPrimary ? people : people.filter((person) => person.email === viewer);
     const agreements = visible.map((person) =>
-      presentAgreement(storedRaw(person.email, person.account, primary), person.email, person.name)
+      presentAgreement(
+        saved.get(person.email) || storedRaw(person.email, person.account, primary),
+        person.email,
+        person.name
+      )
     );
     return res.json({ canEditText: isPrimary, viewerEmail: viewer, agreements });
   } catch (error) {
@@ -234,6 +216,7 @@ export const updateStaffAgreement = async (req, res) => {
       .toLowerCase();
     const users = await readUsers();
     const primary = users.find((user) => isSuperAdminEmail(user?.email)) || null;
+    const saved = await readStaffAgreementMap();
     const { people } = rosterFrom(users);
     const person = people.find((item) => item.email === email);
     if (!person) return res.status(404).json({ error: 'העובד לא נמצא ברשימת העובדים' });
@@ -241,7 +224,11 @@ export const updateStaffAgreement = async (req, res) => {
       return res.status(403).json({ error: 'אפשר לראות ולחתום רק על ההסכם שלך' });
     }
 
-    const current = presentAgreement(storedRaw(email, person.account, primary), email, person.name);
+    const current = presentAgreement(
+      saved.get(email) || storedRaw(email, person.account, primary),
+      email,
+      person.name
+    );
     const action = String(req.body?.action || '');
     let next = current;
 
@@ -290,9 +277,10 @@ export const updateStaffAgreement = async (req, res) => {
       return res.status(400).json({ error: 'פעולה לא מוכרת' });
     }
 
-    await persistAgreement(email, next);
-    const saved = presentAgreement(toStored(next), email, person.name);
-    return res.json({ agreement: saved });
+    const ownerUserId = req.user?.id || person.account?.id || primary?.id || '';
+    await persistAgreement(email, next, ownerUserId);
+    const agreement = presentAgreement(toStored(next), email, person.name);
+    return res.json({ agreement });
   } catch (error) {
     console.error('updateStaffAgreement error:', error);
     if (error?.code === 'BAD_SIGNATURE') {
@@ -301,7 +289,7 @@ export const updateStaffAgreement = async (req, res) => {
     if (error?.code === 'SIG_TOO_BIG') {
       return res.status(400).json({ error: 'החתימה גדולה מדי' });
     }
-    if (error?.code === 'NO_JSONB' || error?.code === 'NO_PRIMARY') {
+    if (error?.code === 'NO_PRIMARY') {
       return res.status(503).json({ error: 'אי אפשר לשמור את ההסכם בחשבון כרגע' });
     }
     return res.status(500).json({ error: 'שגיאה בשמירת ההסכם' });

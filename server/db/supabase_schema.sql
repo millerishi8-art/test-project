@@ -80,6 +80,15 @@ COMMENT ON TABLE public.app_users IS 'משתמשי האפליקציה (מסמך 
 COMMENT ON TABLE public.app_cases IS 'תיקים – user_id לשאילתות, data מסמך מלא';
 COMMENT ON TABLE public.app_payouts IS 'היסטוריית תשלומים לעובדים על כייסים שהושלמו';
 
+-- הסכמי עבודה של הצוות. לא תלוי בעמודת data של app_users.
+CREATE TABLE IF NOT EXISTS public.app_staff_agreements (
+  employee_email TEXT PRIMARY KEY,
+  data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE public.app_staff_agreements IS 'הסכמי עבודה של העובדים, לפי אימייל';
+
 -- מעקב כייסים של מנהלים/עובדים (ראיונות / הגשת טפסים) + סטטוס תשלום
 -- בפרודקשן app_users.id הוא UUID
 CREATE TABLE IF NOT EXISTS public.employee_cases (
