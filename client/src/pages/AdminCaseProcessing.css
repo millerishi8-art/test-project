@@ -302,6 +302,29 @@
 
 .case-approval-file {
   font: inherit;
+  width: 100%;
+}
+
+.case-approval-drop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.65rem;
+  border: 2px dashed #b0bec5;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.case-approval-drop.is-dragover {
+  border-color: #2e7d32;
+  background: #e8f5e9;
+}
+
+.case-approval-drop-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #607d8b;
 }
 
 .case-approval-note {

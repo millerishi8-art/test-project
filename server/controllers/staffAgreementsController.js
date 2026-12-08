@@ -13,7 +13,6 @@ const STAFF_DISPLAY_NAMES = {
   'lapidwoldenberg@gmail.com': 'לפיד וולדנברג',
   'lioranwork770@gmail.com': 'ליאור הלוי',
   'michalhezi2@gmail.com': 'מיכל',
-  'workmiller770@gmail.com': 'מנחם פפר',
   'yudigruenberg@gmail.com': 'יוד גרונברג',
   'chanakapwork@gmail.com': 'מנהלת שיחות',
 };

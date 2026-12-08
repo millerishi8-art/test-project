@@ -125,14 +125,6 @@ export default function CaseStatusModal({ caseItem: initialCase, onClose, onUpda
   };
 
   const handleApprovalSubmit = () => {
-    if (!renewalDate) {
-      setError('נא לבחור מועד מדויק לחידוש הכייס.');
-      return;
-    }
-    if (!amountImagePath) {
-      setError('נא להעלות תמונה של הסכום שאושר לכייס.');
-      return;
-    }
     submitProcessing({
       stage: 5,
       approvedBenefits: { renewalDate, amountImagePath },
@@ -271,7 +263,7 @@ export default function CaseStatusModal({ caseItem: initialCase, onClose, onUpda
           <div className="case-status-modal-sub">
             <h3>הכייס אושר</h3>
             <p className="admin-processing-modal-desc">
-              המועד והתמונה יוצגו ללקוח בדף סטטוס הכייס תחת שלב &quot;הכייס אושר&quot;.
+              המועד והתמונה אינם חובה. אם ממלאים אותם, הם יוצגו ללקוח בדף סטטוס הכייס תחת שלב &quot;הכייס אושר&quot;.
             </p>
             <CaseApprovalFields
               idPrefix="case-status-approval"

@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext.jsx';
 import CaseStatusModal from '../components/CaseStatusModal.jsx';
 import { DocumentImage, ImageLightbox, useImageRotation } from '../components/RotatableImage.jsx';
-import { getCaseStageToneClass, shortStageLabel } from '../utils/caseProcessingStages';
+import { caseProcessStartedAt, effectiveCaseRenewalDate, getCaseStageToneClass, shortStageLabel } from '../utils/caseProcessingStages';
 import ShareCaseButton from '../components/ShareCaseButton.jsx';
 import FutureRenewalButton from '../components/FutureRenewalButton.jsx';
 import { CaseInterimNotesButton } from '../components/CaseInterimNotes.jsx';
@@ -357,6 +357,7 @@ const AdminCaseDetail = () => {
     }
     setTextDraft({
       address: caseData?.address || pd.address || '',
+      caseOwnerName: pd.caseOwnerName || '',
       fullName: pd.fullName || '',
       dob: pd.dob || '',
       birthPlace: pd.birthPlace || '',
@@ -473,6 +474,13 @@ const AdminCaseDetail = () => {
       setTextError('כתובת למשלוח הכרטיס לא יכולה להיות ריקה.');
       return;
     }
+    const ownerName = String(textDraft.caseOwnerName || '').trim();
+    const editingInsuranceForm = caseData?.personalDetails?.form === 'food_stamps_eligibility'
+      || (!caseData?.personalDetails?.form && caseData?.benefitType !== 'card_order' && caseData?.benefitType !== 'credit_agreement');
+    if (editingInsuranceForm && !ownerName) {
+      setTextError('נא למלא שם בעל הקייס.');
+      return;
+    }
     const addedMembers = Array.isArray(textDraft.addedMembers) ? textDraft.addedMembers : [];
     const nameless = addedMembers.find((member) => !String(member.fullName || '').trim());
     if (nameless) {
@@ -490,6 +498,7 @@ const AdminCaseDetail = () => {
         address,
         familyBackground: textDraft.familyBackground,
         personalDetails: {
+          caseOwnerName: textDraft.caseOwnerName,
           fullName: textDraft.fullName,
           dob: textDraft.dob,
           birthPlace: textDraft.birthPlace,
@@ -857,6 +866,7 @@ const AdminCaseDetail = () => {
     if (pd.form === 'food_stamps_eligibility') {
       const dec = pd.declarationsAccepted;
       const rows = [
+        ['שם בעל הקייס', pd.caseOwnerName],
         ['שם מלא', pd.fullName],
         ['תאריך לידה', pd.dob],
         ['מקום לידה', pd.birthPlace],
@@ -997,6 +1007,16 @@ const AdminCaseDetail = () => {
           </div>
         </section>
 
+        <section className="admin-case-detail-section">
+          <h2>בעל הקייס</h2>
+          <div className="admin-case-detail-grid">
+            <div className="admin-case-detail-field">
+              <span className="admin-case-detail-label">שם בעל הקייס</span>
+              <span className="admin-case-detail-value">{c.personalDetails?.caseOwnerName || '—'}</span>
+            </div>
+          </div>
+        </section>
+
         {c.hraDetails &&
         (c.hraDetails.username ||
           c.hraDetails.password ||
@@ -1050,12 +1070,12 @@ const AdminCaseDetail = () => {
               <span className="admin-case-detail-value">{benefitTitles[c.benefitType] || c.benefitType}</span>
             </div>
             <div className="admin-case-detail-field">
-              <span className="admin-case-detail-label">תאריך יצירה</span>
-              <span className="admin-case-detail-value">{formatDate(c.createdAt)}</span>
+              <span className="admin-case-detail-label">תאריך התחלת הליך</span>
+              <span className="admin-case-detail-value">{caseProcessStartedAt(c) ? formatDate(caseProcessStartedAt(c)) : '–'}</span>
             </div>
             <div className="admin-case-detail-field">
               <span className="admin-case-detail-label">תאריך חידוש</span>
-              <span className="admin-case-detail-value">{formatDate(c.renewalDate)}</span>
+              <span className="admin-case-detail-value">{formatDate(effectiveCaseRenewalDate(c))}</span>
             </div>
             <div className="admin-case-detail-field">
               <span className="admin-case-detail-label">סטטוס (מה הלקוח רואה)</span>
@@ -1152,6 +1172,7 @@ const AdminCaseDetail = () => {
               {!isCardOrderCase ? (
                 <div className="admin-case-text-edit-grid">
                   {[
+                    ['caseOwnerName', 'שם בעל הקייס'],
                     ['fullName', 'שם מלא'],
                     ['dob', 'תאריך לידה'],
                     ['birthPlace', 'מקום לידה'],
@@ -1163,10 +1184,11 @@ const AdminCaseDetail = () => {
                   ].map(([key, label]) => (
                     <label key={key} className="admin-case-text-edit-field">
                       <span>{label}</span>
-                      <input
+                            <input
                         type="text"
                         value={textDraft[key]}
                         onChange={(e) => handleTextDraftChange(key, e.target.value)}
+                        required={key === 'caseOwnerName' && caseData?.personalDetails?.form === 'food_stamps_eligibility'}
                       />
                     </label>
                   ))}
@@ -1644,7 +1666,7 @@ const AdminCaseDetail = () => {
             lines={[
               `סוג: ${benefitTitles[c.benefitType] || c.benefitType}`,
               `סטטוס: ${shortStageLabel(c.detailedAdminStatus) || c.status || ''}`,
-              c.renewalDate ? `חידוש: ${formatDate(c.renewalDate)}` : '',
+              effectiveCaseRenewalDate(c) ? `חידוש: ${formatDate(effectiveCaseRenewalDate(c))}` : '',
             ]}
             url={`${window.location.origin}/admin/cases/${c.id}`}
           />

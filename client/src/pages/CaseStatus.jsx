@@ -142,6 +142,9 @@ const CaseStatus = () => {
                     className={`case-status-item ${getCaseStageToneClass(c)}`.trim()}
                   >
                     <div className="case-status-item-header">
+                      <span className="case-status-item-value">
+                        {t.caseOwner}: {String(c.personalDetails?.caseOwnerName || '').trim() || '—'}
+                      </span>
                       <span className="case-status-item-value case-status-badge">
                         {getClientStatusLabel(c)}
                       </span>

@@ -73,6 +73,35 @@ export function pocketStatusLabel(c) {
   return 'בתהליך';
 }
 
+/** מתי הצוות התחיל את ההליך (נפתחה בקשה), לא מתי הלקוח שלח את הטופס */
+export function caseProcessStartedAt(c) {
+  const raw = c?.processStartedAt || c?.processingTimerStartedAt || '';
+  const time = new Date(raw).getTime();
+  if (!time || Number.isNaN(time)) return '';
+  return new Date(time).toISOString();
+}
+
+/** תאריך חידוש שהמנהל בחר בעצמו: כפתור חידוש עתידי, או מועד שמילא באישור הכייס */
+export function explicitCaseRenewalDate(c) {
+  if (c?.futureRenewalScheduled === true && c?.renewalDate) return c.renewalDate;
+  const approved = String(c?.approvedBenefits?.renewalDate || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(approved)) {
+    return approved.length === 10 ? `${approved}T12:00:00.000Z` : approved;
+  }
+  return '';
+}
+
+/** חידוש לפי התחלת ההליך, אלא אם נבחר תאריך מפורש */
+export function effectiveCaseRenewalDate(c) {
+  const explicit = explicitCaseRenewalDate(c);
+  if (explicit) return explicit;
+  const start = caseProcessStartedAt(c);
+  if (!start) return '';
+  const date = new Date(start);
+  date.setMonth(date.getMonth() + 6);
+  return date.toISOString();
+}
+
 /**
  * @returns {number} 0–5
  */

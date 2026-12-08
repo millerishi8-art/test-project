@@ -957,6 +957,7 @@ export const updateCaseStatus = async (req, res) => {
 };
 
 const EDITABLE_FORM_TEXT_KEYS = [
+  'caseOwnerName',
   'fullName',
   'dob',
   'birthPlace',
@@ -1093,6 +1094,12 @@ export const updateCaseFormText = async (req, res) => {
     }
     if (typeof currentPd.adultsOnlyAddress === 'string') {
       currentPd.adultsOnlyAddress = currentPd.adultsOnlyAddress.slice(0, 500);
+    }
+    if (typeof currentPd.caseOwnerName === 'string') {
+      currentPd.caseOwnerName = currentPd.caseOwnerName.slice(0, 200);
+    }
+    if (currentPd.form === 'food_stamps_eligibility' && !String(currentPd.caseOwnerName || '').trim()) {
+      return res.status(400).json({ error: 'נא למלא שם בעל הקייס.' });
     }
     const membersWereSent = Object.prototype.hasOwnProperty.call(incomingPd, 'addedMembers');
     if (membersWereSent) {
@@ -1497,6 +1504,19 @@ export const updateCaseProcessing = async (req, res) => {
 
     const detailedAdminStatus = PROCESSING_STAGES[stageNum];
     const updates = { detailedAdminStatus, ...processingTimerFields(caseData, stageNum) };
+    if (stageNum === 1) {
+      const now = new Date().toISOString();
+      const started = caseData.processStartedAt || caseData.processingTimerStartedAt || now;
+      updates.processStartedAt = started;
+      const approvedRenewal = String(caseData?.approvedBenefits?.renewalDate || '').trim();
+      const explicitRenewal = (caseData?.futureRenewalScheduled === true && caseData?.renewalDate)
+        || /^\d{4}-\d{2}-\d{2}/.test(approvedRenewal);
+      if (!explicitRenewal) {
+        const renewalOn = new Date(started);
+        renewalOn.setMonth(renewalOn.getMonth() + RENEWAL_MONTHS);
+        updates.renewalDate = renewalOn.toISOString();
+      }
+    }
     if (stageNum === 4) {
       const reason = (rejectionReason || '').trim();
       if (!reason) {
@@ -1511,23 +1531,22 @@ export const updateCaseProcessing = async (req, res) => {
     } else if (stageNum === 5) {
       const renewalYmd = parseYyyyMmDd(approvedBenefitsRaw?.renewalDate);
       const amountImagePath = String(approvedBenefitsRaw?.amountImagePath || '').trim();
-      if (!renewalYmd) {
-        return res.status(400).json({ error: 'נא לבחור מועד מדויק לחידוש הכייס.' });
-      }
-      if (!isStoragePath(amountImagePath)) {
+      if (amountImagePath && !isStoragePath(amountImagePath)) {
         return res.status(400).json({ error: 'נא להעלות תמונה של הסכום שאושר לכייס.' });
       }
       updates.status = CASE_STATUS.APPROVED;
       updates.rejectionReason = null;
-      updates.approvedBenefits = {
-        renewalDate: renewalYmd,
-        amountImagePath,
-      };
-      const exactRenewalIso = new Date(`${renewalYmd}T12:00:00.000Z`).toISOString();
-      updates.renewalDate = exactRenewalIso;
+      const benefits = {};
+      if (renewalYmd) benefits.renewalDate = renewalYmd;
+      if (isStoragePath(amountImagePath)) benefits.amountImagePath = amountImagePath;
+      updates.approvedBenefits = Object.keys(benefits).length ? benefits : null;
+      const exactRenewalIso = renewalYmd
+        ? new Date(`${renewalYmd}T12:00:00.000Z`).toISOString()
+        : '';
+      if (exactRenewalIso) updates.renewalDate = exactRenewalIso;
       if (!isCreditAgreementCase(caseData)) {
         Object.assign(updates, sixMonthRenewalFields(caseData, (req.user?.email || '').trim().toLowerCase()));
-        updates.renewalDate = exactRenewalIso;
+        if (exactRenewalIso) updates.renewalDate = exactRenewalIso;
       }
     } else {
       updates.status = CASE_STATUS.PENDING;

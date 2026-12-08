@@ -10,6 +10,10 @@ export const caseFormTranslations = {
     
     // Section 1: Personal Information & Identification
     sectionPersonal: 'פרטים אישיים וזיהוי',
+    labelCaseOwnerName: 'שם בעל הקייס *',
+    hintCaseOwnerName:
+      'הבגיר האחראי, מגיל 18 או 21, שעליו נפתח הקייס. זה לא שם המשתמש והסיסמה שנכנסים איתם למערכת. אם פותחים כמה קייסים לאנשים במשפחה, לכל קייס נרשם בעל הקייס שלו.',
+    placeholderCaseOwnerName: 'לדוגמה: Meir Cohen',
     labelFullName: 'שם מלא *',
     placeholderFullName: 'הזן שם מלא (באנגלית בלבד)',
     labelDob: 'תאריך לידה (לועזי) *',
@@ -311,6 +315,10 @@ export const caseFormTranslations = {
     
     // Section 1: Personal Information & Identification
     sectionPersonal: 'Personal Information & Identification',
+    labelCaseOwnerName: 'Case owner name *',
+    hintCaseOwnerName:
+      'The responsible adult, age 18 or 21 and up, that this case is opened for. This is not the username and password used to sign in. If one account opens several family cases, each case needs its own owner.',
+    placeholderCaseOwnerName: 'For example: Meir Cohen',
     labelFullName: 'Full Name *',
     placeholderFullName: 'Enter full name',
     labelDob: 'Date of Birth (Gregorian) *',

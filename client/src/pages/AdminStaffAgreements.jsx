@@ -317,16 +317,6 @@ export default function AdminStaffAgreements() {
                 פתיח
                 <textarea rows={4} value={draft.intro} onChange={(event) => updateDraft({ intro: event.target.value })} />
               </label>
-              <div className="staff-id-row">
-                <label>
-                  תעודת זהות — נעם
-                  <input value={draft.employerId} onChange={(event) => updateDraft({ employerId: event.target.value })} />
-                </label>
-                <label>
-                  תעודת זהות — עובד
-                  <input value={draft.employeeId} onChange={(event) => updateDraft({ employeeId: event.target.value })} />
-                </label>
-              </div>
               {draft.sections.map((section, sectionIndex) => (
                 <fieldset key={`section-${sectionIndex}`} className="staff-section-edit">
                   <legend>סעיף {sectionIndex + 1}</legend>
@@ -392,8 +382,6 @@ export default function AdminStaffAgreements() {
                   <p>
                     {draft.employerName || 'נעם מילר'}
                     <br />
-                    תעודת זהות {draft.employerId || '____________'}
-                    <br />
                     להלן: «נעם»
                   </p>
                 </div>
@@ -401,8 +389,6 @@ export default function AdminStaffAgreements() {
                   <strong>{draft.employeeName}</strong>
                   <p>
                     {draft.employeeName}
-                    <br />
-                    תעודת זהות {draft.employeeId || '____________'}
                     <br />
                     להלן: «{draft.employeeName}»
                   </p>

@@ -15,6 +15,8 @@ import {
   LEGACY_STAGE_LABELS_HE,
   explicitStageNumberFromLabel,
   pocketStatusLabel,
+  caseProcessStartedAt,
+  effectiveCaseRenewalDate,
 } from '../utils/caseProcessingStages';
 import '../styles/caseStageTones.css';
 import './AdminPanel.css';
@@ -26,6 +28,11 @@ const RENEWAL_OK = 'ok';
 const RENEWAL_DONE = 'renewed';
 
 const SIX_MONTHS_MS = 6 * 30 * 24 * 60 * 60 * 1000;
+
+function caseOwnerLabel(c) {
+  const name = String(c?.personalDetails?.caseOwnerName || '').trim();
+  return name || '—';
+}
 
 function isCreditAgreementCase(c) {
   return (
@@ -39,13 +46,14 @@ function caseMatchesSearch(c, query) {
   const compact = query.replace(/[\s#]/g, '');
   const accountName = String(c.userName || '').trim();
   const formName = String(c.personalDetails?.fullName || c.fullName || '').trim();
-  const nameParts = `${accountName} ${formName}`.split(/\s+/).filter(Boolean);
+  const ownerName = String(c.personalDetails?.caseOwnerName || '').trim();
+  const nameParts = `${accountName} ${formName} ${ownerName}`.split(/\s+/).filter(Boolean);
   const firstName = (nameParts[0] || '').toLowerCase();
   const lastName = (nameParts.length > 1 ? nameParts[nameParts.length - 1] : '').toLowerCase();
   const email = String(c.userEmail || '').toLowerCase();
   const id = String(c.id || '').toLowerCase();
   const shortId = id.slice(0, 8);
-  const haystack = `${accountName} ${formName}`.toLowerCase();
+  const haystack = `${accountName} ${formName} ${ownerName}`.toLowerCase();
   return (
     firstName.includes(query) ||
     lastName.includes(query) ||
@@ -60,8 +68,9 @@ function caseMatchesSearch(c, query) {
 function getRenewalStatus(c) {
   if (c.isRenewed) return RENEWAL_DONE;
   const onTrack = isOnSixMonthRenewalTrack(c);
-  if (!c.renewalDate) return onTrack ? RENEWAL_IN_6_MONTHS : RENEWAL_OK;
-  const renewal = new Date(c.renewalDate).getTime();
+  const effectiveRenewal = effectiveCaseRenewalDate(c);
+  if (!effectiveRenewal) return onTrack ? RENEWAL_IN_6_MONTHS : RENEWAL_OK;
+  const renewal = new Date(effectiveRenewal).getTime();
   const now = Date.now();
   if (Number.isNaN(renewal)) return onTrack ? RENEWAL_IN_6_MONTHS : RENEWAL_OK;
   if (renewal <= now) return RENEWAL_NEEDS_NOW;
@@ -125,7 +134,7 @@ function markAlertsShown(items) {
     const raw = JSON.parse(localStorage.getItem(RENEWAL_ALERT_STORAGE) || '{}');
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
     items.forEach((item) => {
-      raw[`${item.id}|${renewalDayKey(item.renewalDate)}`] = today;
+      raw[`${item.id}|${renewalDayKey(effectiveCaseRenewalDate(item))}`] = today;
     });
     const keys = Object.keys(raw);
     if (keys.length > 200) keys.slice(0, keys.length - 200).forEach((key) => delete raw[key]);
@@ -185,9 +194,10 @@ const AdminPanel = () => {
   useEffect(() => {
     const due = cases.filter((item) => {
       if (isCreditAgreementCase(item) || !isOnSixMonthRenewalTrack(item) || item.isRenewed) return false;
-      const days = daysUntilRenewal(item.renewalDate);
+      const renewalOn = effectiveCaseRenewalDate(item);
+      const days = daysUntilRenewal(renewalOn);
       if (days == null || days < 0 || days > 7) return false;
-      return !alertShownToday(item.id, renewalDayKey(item.renewalDate));
+      return !alertShownToday(item.id, renewalDayKey(renewalOn));
     });
     if (!due.length) return;
     markAlertsShown(due);
@@ -195,7 +205,7 @@ const AdminPanel = () => {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     const body =
       due.length === 1
-        ? `${due[0].userName || due[0].personalDetails?.fullName || 'לקוח'} · ${formatRenewalDay(due[0].renewalDate)}`
+        ? `${due[0].userName || due[0].personalDetails?.fullName || 'לקוח'} · ${formatRenewalDay(effectiveCaseRenewalDate(due[0]))}`
         : `${due.length} כייסים צריכים חידוש בשבוע הקרוב`;
     try {
       new Notification('שבוע לפני חידוש כייס', { body });
@@ -264,7 +274,7 @@ const AdminPanel = () => {
   const renewalLabel = (caseItem) => {
     const status = caseItem?.renewalStatus;
     if (status === RENEWAL_IN_6_MONTHS) {
-      const day = formatRenewalDay(caseItem.renewalDate);
+      const day = formatRenewalDay(effectiveCaseRenewalDate(caseItem));
       return day === '–' ? 'חידוש עתידי' : `חידוש עתידי · ${day}`;
     }
     const labels = {
@@ -368,7 +378,7 @@ const AdminPanel = () => {
   };
 
   const caseShareProps = (caseItem, name) => {
-    const renewal = formatRenewalDay(caseItem.renewalDate);
+    const renewal = formatRenewalDay(effectiveCaseRenewalDate(caseItem));
     const hasStage = Boolean(String(caseItem.detailedAdminStatus || '').trim());
     const statusText = hasStage
       ? pocketStatusLabel(caseItem)
@@ -379,6 +389,7 @@ const AdminPanel = () => {
       title: `כייס של ${name || caseItem.personalDetails?.fullName || 'לקוח'}`,
       lines: [
         `סוג: ${getBenefitTitle(caseItem.benefitType)}`,
+        `בעל הקייס: ${caseOwnerLabel(caseItem)}`,
         `סטטוס: ${statusText}`,
         renewal !== '–' ? `חידוש: ${renewal}` : '',
       ],
@@ -618,8 +629,9 @@ const AdminPanel = () => {
                             <table className="admin-user-cases-inner-table">
                               <thead>
                                 <tr>
+                                  <th>שם בעל הקייס</th>
                                   <th>סוג הטבה</th>
-                                  <th>תאריך יצירה</th>
+                                  <th>תאריך התחלת הליך</th>
                                   <th>סטטוס</th>
                                   <th>פעולות</th>
                                 </tr>
@@ -630,8 +642,9 @@ const AdminPanel = () => {
                                     key={caseItem.id}
                                     className={getCaseStageToneClass(caseItem) || undefined}
                                   >
+                                    <td data-label="שם בעל הקייס">{caseOwnerLabel(caseItem)}</td>
                                     <td data-label="סוג הטבה">{getBenefitTitle(caseItem.benefitType)}</td>
-                                    <td data-label="תאריך יצירה">{formatDate(caseItem.createdAt)}</td>
+                                    <td data-label="תאריך התחלת הליך">{caseProcessStartedAt(caseItem) ? formatDate(caseProcessStartedAt(caseItem)) : '—'}</td>
                                     <td data-label="סטטוס">
                                       <span className={`status-badge ${caseItem.status || ''}`}>
                                         {statusLabel(caseItem.status)}
@@ -775,11 +788,12 @@ const AdminPanel = () => {
             <table className="admin-table admin-table-cards">
               <thead>
                 <tr>
+                  <th>שם בעל הקייס</th>
                   <th>שם משתמש</th>
                   <th>אימייל</th>
                   <th>טלפון</th>
                   <th>סוג הטבה</th>
-                  <th>תאריך יצירה</th>
+                  <th>תאריך התחלת הליך</th>
                   <th>תאריך חידוש</th>
                   <th>מצב חידוש</th>
                   <th>סטטוס תיק</th>
@@ -789,7 +803,7 @@ const AdminPanel = () => {
               <tbody>
                 {sortedCases.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="empty-state">
+                    <td colSpan="10" className="empty-state">
                       {insuranceCases.length === 0
                         ? 'אין קייסי ביטוח במערכת. לקוחות האשראי נמצאים בכפתור לקוחות לאשראי.'
                         : hasCaseQuery
@@ -803,12 +817,13 @@ const AdminPanel = () => {
                       key={caseItem.id}
                       className={getCaseStageToneClass(caseItem) || undefined}
                     >
+                      <td data-label="שם בעל הקייס">{caseOwnerLabel(caseItem)}</td>
                       <td data-label="שם משתמש">{caseItem.userName}</td>
                       <td data-label="אימייל">{caseItem.userEmail}</td>
                       <td data-label="טלפון">{caseItem.userPhone}</td>
                       <td data-label="סוג הטבה">{getBenefitTitle(caseItem.benefitType)}</td>
-                      <td data-label="תאריך יצירה">{formatDate(caseItem.createdAt)}</td>
-                      <td data-label="תאריך חידוש">{formatRenewalDay(caseItem.renewalDate)}</td>
+                      <td data-label="תאריך התחלת הליך">{caseProcessStartedAt(caseItem) ? formatDate(caseProcessStartedAt(caseItem)) : '—'}</td>
+                      <td data-label="תאריך חידוש">{formatRenewalDay(effectiveCaseRenewalDate(caseItem))}</td>
                       <td data-label="מצב חידוש">
                         <span className={`status-badge renewal-${caseItem.renewalStatus}`}>
                           {renewalLabel(caseItem)}
@@ -929,7 +944,7 @@ const AdminPanel = () => {
               {renewalAlerts.map((item) => (
                 <li key={item.id}>
                   <strong>{item.userName || item.personalDetails?.fullName || 'לקוח'}</strong>
-                  <span>תאריך חידוש: {formatRenewalDay(item.renewalDate)}</span>
+                  <span>תאריך חידוש: {formatRenewalDay(effectiveCaseRenewalDate(item))}</span>
                 </li>
               ))}
             </ul>

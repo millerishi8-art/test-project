@@ -21,6 +21,7 @@ export default function CaseApprovalFields({
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [dragOver, setDragOver] = useState(false);
 
   const handleFile = async (file) => {
     if (!file) return;
@@ -48,8 +49,44 @@ export default function CaseApprovalFields({
     }
   };
 
+  const blocked = disabled || uploading;
+
+  const onDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (blocked) return;
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    setDragOver(true);
+  };
+
+  const onDragLeave = (e) => {
+    e.preventDefault();
+    if (e.currentTarget.contains(e.relatedTarget)) return;
+    setDragOver(false);
+  };
+
+  const onDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOver(false);
+    if (blocked) return;
+    const files = Array.from(e.dataTransfer?.files || []);
+    const image = files.find(isImageFile) || files[0];
+    if (!image) {
+      setUploadError('גררו קובץ תמונה לכאן.');
+      return;
+    }
+    handleFile(image);
+  };
+
   return (
-    <div className="admin-processing-benefits-form">
+    <div
+      className="admin-processing-benefits-form"
+      onDragEnter={onDragOver}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       <label htmlFor={`${idPrefix}-renewal`}>מועד מדויק לחידוש הכייס</label>
       <input
         id={`${idPrefix}-renewal`}
@@ -58,21 +95,23 @@ export default function CaseApprovalFields({
         value={renewalDate}
         onChange={(e) => onRenewalDateChange(e.target.value)}
         disabled={disabled || uploading}
-        required
       />
       <label htmlFor={`${idPrefix}-amount`}>תמונה של כמה כסף אושר לכייס</label>
-      <input
-        id={`${idPrefix}-amount`}
-        type="file"
-        accept="image/*"
-        className="case-approval-file"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = '';
-          handleFile(file);
-        }}
-        disabled={disabled || uploading}
-      />
+      <div className={`case-approval-drop${dragOver ? ' is-dragover' : ''}`}>
+        <input
+          id={`${idPrefix}-amount`}
+          type="file"
+          accept="image/*"
+          className="case-approval-file"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            handleFile(file);
+          }}
+          disabled={blocked}
+        />
+        <p className="case-approval-drop-hint">אפשר גם לגרור תמונה לכאן</p>
+      </div>
       {uploading ? <p className="case-approval-note">מעלה את התמונה...</p> : null}
       {uploadError ? <p className="case-approval-note case-approval-note-error">{uploadError}</p> : null}
       {amountPreview ? (

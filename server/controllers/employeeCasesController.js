@@ -28,7 +28,6 @@ const STAFF_DISPLAY_NAMES = {
   'lapidwoldenberg@gmail.com': 'לפיד וולדנברג',
   'lioranwork770@gmail.com': 'ליאור הלוי',
   'michalhezi2@gmail.com': 'מיכל',
-  'workmiller770@gmail.com': 'מנחם פפר',
   'yudigruenberg@gmail.com': 'יוד גרונברג',
   'chanakapwork@gmail.com': 'מנהלת שיחות',
 };
@@ -68,7 +67,7 @@ export const listEmployeeCases = async (req, res) => {
 
     /*
      * כל עובד שהוא מנהל משנה: גם המיילים הקבועים, וגם כל חשבון עם role=admin
-     * (למשל עובד חדש כמו מנחם פפר) — בלי המנהל הראשי.
+     * (גם עובד שנוסף אחר כך) — בלי המנהל הראשי.
      * השם לתצוגה הוא השם השמור בחשבון, אלא אם יש שם קבוע למייל המוכר.
      */
     const managers = [];
@@ -182,9 +181,32 @@ export const listEmployeeCases = async (req, res) => {
   }
 };
 
+const WORK_TIME_FIELDS = [
+  { key: 'documents', category: 'הגשת טפסים' },
+  { key: 'interview', category: 'ראיונות' },
+  { key: 'opening', category: 'פתיחת כייס' },
+];
+
+/** שעות ודקות מהטופס → דקות. ריק = לא למלא. ערך לא תקין = 'invalid' */
+function readWorkMinutes(value) {
+  if (value == null || value === '') return null;
+  if (typeof value === 'number') {
+    if (!Number.isInteger(value) || value <= 0 || value > 24 * 60) return 'invalid';
+    return value;
+  }
+  const hoursRaw = value.hours === '' || value.hours == null ? 0 : Number(value.hours);
+  const minutesRaw = value.minutes === '' || value.minutes == null ? 0 : Number(value.minutes);
+  if (!Number.isInteger(hoursRaw) || !Number.isInteger(minutesRaw)) return 'invalid';
+  if (hoursRaw === 0 && minutesRaw === 0) return null;
+  if (hoursRaw < 0 || hoursRaw > 24 || minutesRaw < 0 || minutesRaw > 59) return 'invalid';
+  const total = hoursRaw * 60 + minutesRaw;
+  if (total <= 0 || total > 24 * 60) return 'invalid';
+  return total;
+}
+
 /**
- * מנהל רושם כייס חדש (שם בעל הכייס + קטגוריה).
- * POST /admin/employee-cases  body: { ownerName | caseNumber, category }
+ * מנהל רושם כייס חדש (שם בעל הכייס + קטגוריה, או זמני עבודה).
+ * POST /admin/employee-cases  body: { ownerName | caseNumber, category?, times? }
  */
 export const createEmployeeCaseEntry = async (req, res) => {
   try {
@@ -194,27 +216,49 @@ export const createEmployeeCaseEntry = async (req, res) => {
     }
 
     const caseNumber = String(req.body?.ownerName || req.body?.caseNumber || '').trim();
-    const category = normalizeEmployeeCaseCategory(req.body?.category);
     if (!caseNumber) {
       return res.status(400).json({ error: 'חובה להזין שם בעל הכייס' });
     }
-    if (!category) {
-      return res.status(400).json({
-        error: 'קטגוריה לא תקינה. בחר: פתיחת כייס, ראיונות או הגשת טפסים',
-      });
+
+    const times = req.body?.times;
+    const entries = [];
+    if (times && typeof times === 'object') {
+      for (const field of WORK_TIME_FIELDS) {
+        const minutes = readWorkMinutes(times[field.key]);
+        if (minutes === 'invalid') {
+          return res.status(400).json({ error: 'זמן לא תקין. עד 24 שעות, ודקות בין 0 ל־59.' });
+        }
+        if (minutes) entries.push({ category: field.category, durationMinutes: minutes });
+      }
     }
 
-    const created = await createEmployeeCase({
-      userId: actorId,
-      caseNumber,
-      category,
-      isCompleted: true,
-    });
+    if (entries.length === 0) {
+      const category = normalizeEmployeeCaseCategory(req.body?.category);
+      if (!category) {
+        return res.status(400).json({
+          error: 'נא למלא לפחות זמן אחד: הגשת מסמכים, ראיון או פתיחת כייס',
+        });
+      }
+      entries.push({ category, durationMinutes: null });
+    }
 
     const user = await findUserById(actorId);
+    const created = [];
+    for (const entry of entries) {
+      const row = await createEmployeeCase({
+        userId: actorId,
+        caseNumber,
+        category: entry.category,
+        durationMinutes: entry.durationMinutes,
+        isCompleted: true,
+      });
+      created.push(enrichCase(row, user));
+    }
+
     return res.status(201).json({
-      message: 'הכייס נרשם בהצלחה',
-      case: enrichCase(created, user),
+      message: created.length > 1 ? `נרשמו ${created.length} זמני עבודה` : 'הכייס נרשם בהצלחה',
+      case: created[0],
+      cases: created,
     });
   } catch (error) {
     console.error('createEmployeeCaseEntry error:', error);

@@ -2,7 +2,7 @@
  * נוסח פתיחה להסכם עבודה.
  * ליאור: הנוסח החתום מתוך heskem-noam-lior.
  * מיכל: הנוסח הקיים, עדיין בלי חתימות.
- * מנחם ושאר העובדים: טיוטה שאפשר לערוך עד החתימה.
+ * שאר העובדים: טיוטה שאפשר לערוך עד החתימה.
  */
 
 function draftAgreement(email, name, roleLine, payLines) {
@@ -153,15 +153,6 @@ const MICHAL = {
 const NAMED = {
   'lioranwork770@gmail.com': LIOR,
   'michalhezi2@gmail.com': MICHAL,
-  'workmiller770@gmail.com': draftAgreement(
-    'workmiller770@gmail.com',
-    'מנחם פפר',
-    'תפקידו של מנחם הוא קיום ראיונות.',
-    [
-      'ראיון יחויב בתעריף של 20 דולר ארה״ב לשעה.',
-      'את התעריף ואת שאר הסעיפים אפשר לערוך לפני ששני הצדדים חותמים.',
-    ]
-  ),
 };
 
 export function buildStaffAgreementSeed(email, name) {

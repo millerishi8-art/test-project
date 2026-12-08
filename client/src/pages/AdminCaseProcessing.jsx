@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { explicitStageNumberFromLabel, getCaseStageToneClass, pocketStatusLabel, PROCESSING_STAGE_OPTIONS } from '../utils/caseProcessingStages';
+import { caseProcessStartedAt, explicitStageNumberFromLabel, getCaseStageToneClass, pocketStatusLabel, PROCESSING_STAGE_OPTIONS } from '../utils/caseProcessingStages';
 import CaseProcessingTimer from '../components/CaseProcessingTimer';
 import CaseApprovalFields from '../components/CaseApprovalFields';
 import '../styles/caseStageTones.css';
@@ -137,14 +137,6 @@ const AdminCaseProcessing = () => {
 
   const handleApprovalSubmit = () => {
     if (!approvalModal?.caseItem?.id) return;
-    if (!renewalDate) {
-      alert('נא לבחור מועד מדויק לחידוש הכייס.');
-      return;
-    }
-    if (!amountImagePath) {
-      alert('נא להעלות תמונה של הסכום שאושר לכייס.');
-      return;
-    }
     submitProcessing(approvalModal.caseItem.id, 5, '', { renewalDate, amountImagePath });
   };
 
@@ -199,11 +191,12 @@ const AdminCaseProcessing = () => {
         <table className="admin-table admin-table-cards">
           <thead>
             <tr>
+              <th>שם בעל הקייס</th>
               <th>שם משתמש</th>
               <th>אימייל</th>
               <th>טלפון</th>
               <th>סוג הטבה</th>
-              <th>תאריך יצירה</th>
+              <th>תאריך התחלת הליך</th>
               <th>סטטוס נוכחי</th>
               <th>שלבי עיבוד</th>
             </tr>
@@ -211,7 +204,7 @@ const AdminCaseProcessing = () => {
           <tbody>
             {cases.length === 0 ? (
               <tr>
-                <td colSpan="7" className="empty-state">
+                <td colSpan="8" className="empty-state">
                   אין תיקים במערכת.
                 </td>
               </tr>
@@ -221,11 +214,12 @@ const AdminCaseProcessing = () => {
                   key={caseItem.id}
                   className={getCaseStageToneClass(caseItem) || undefined}
                 >
+                  <td data-label="שם בעל הקייס">{String(caseItem.personalDetails?.caseOwnerName || '').trim() || '—'}</td>
                   <td data-label="שם משתמש">{caseItem.userName}</td>
                   <td data-label="אימייל">{caseItem.userEmail}</td>
                   <td data-label="טלפון">{caseItem.userPhone}</td>
                   <td data-label="סוג הטבה">{getBenefitTitle(caseItem.benefitType)}</td>
-                  <td data-label="תאריך יצירה">{formatDate(caseItem.createdAt)}</td>
+                  <td data-label="תאריך התחלת הליך">{caseProcessStartedAt(caseItem) ? formatDate(caseProcessStartedAt(caseItem)) : '—'}</td>
                   <td data-label="סטטוס נוכחי">
                     <span className="admin-processing-current-status">
                       {currentStageLabel(caseItem)}
@@ -297,7 +291,7 @@ const AdminCaseProcessing = () => {
         <div className="admin-processing-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="approval-modal-title">
           <div className="admin-processing-modal admin-processing-modal-benefits">
             <h2 id="approval-modal-title">הכייס אושר</h2>
-            <p className="admin-processing-modal-desc">המועד והתמונה יוצגו ללקוח בדף סטטוס הכייס תחת שלב &quot;הכייס אושר&quot;.</p>
+            <p className="admin-processing-modal-desc">המועד והתמונה אינם חובה. אם ממלאים אותם, הם יוצגו ללקוח בדף סטטוס הכייס תחת שלב &quot;הכייס אושר&quot;.</p>
             <CaseApprovalFields
               idPrefix="approval"
               renewalDate={renewalDate}

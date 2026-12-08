@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS public.employee_cases (
       'Interviews',
       'Form Submissions'
     )),
+  duration_minutes INTEGER,
   is_completed BOOLEAN NOT NULL DEFAULT true,
   is_paid BOOLEAN NOT NULL DEFAULT false,
   is_archived BOOLEAN NOT NULL DEFAULT false,

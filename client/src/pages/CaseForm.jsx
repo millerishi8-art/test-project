@@ -66,6 +66,7 @@ function getFormDataForBenefitType() {
     signature: false,
     signatoryName: '',
     signatureImage: '',
+    caseOwnerName: '',
     fullName: '',
     dob: '',
     birthPlace: 'Israel',
@@ -363,6 +364,7 @@ const CaseForm = () => {
           address: caseData.address || pd.address || '',
           adultsOnlyAddress: pd.adultsOnlyAddress || '',
           familyBackground: caseData.familyBackground || '',
+          caseOwnerName: pd.caseOwnerName || '',
           fullName: pd.fullName || '',
           dob: pd.dob || '',
           birthPlace: pd.birthPlace || 'Israel',
@@ -487,6 +489,7 @@ const CaseForm = () => {
 
   const hasDraftableProgress = useMemo(() => {
     const baseTextProgress = [
+      formData.caseOwnerName,
       formData.fullName,
       formData.dob,
       formData.address,
@@ -1045,6 +1048,7 @@ const CaseForm = () => {
       `child_${c.id}_medicalForms`,
     ]);
     return [
+      'caseOwnerName',
       'fullName',
       'dob',
       'birthPlace',
@@ -1080,6 +1084,7 @@ const CaseForm = () => {
     const errs = {};
     const englishOnlyRegex = /^[A-Za-z0-9\s.,#'/-]+$/;
 
+    if (!formData.caseOwnerName?.trim()) errs.caseOwnerName = t.errorFieldRequired;
     if (!formData.fullName?.trim()) errs.fullName = t.errorFieldRequired;
     else if (!englishOnlyRegex.test(formData.fullName)) errs.fullName = t.errorEnglishOnly;
 
@@ -1285,6 +1290,22 @@ const CaseForm = () => {
             <>
               <div className="form-section">
                 <h2>{t.sectionPersonal}</h2>
+                <div className={fgClass('caseOwnerName')} id="case-field-caseOwnerName">
+                  <label htmlFor="case-input-caseOwnerName">{t.labelCaseOwnerName}</label>
+                  <p className="form-subtitle" style={{ marginTop: 0 }}>{t.hintCaseOwnerName}</p>
+                  <input
+                    id="case-input-caseOwnerName"
+                    type="text"
+                    name="caseOwnerName"
+                    value={formData.caseOwnerName}
+                    onChange={handleChange}
+                    required
+                    placeholder={t.placeholderCaseOwnerName}
+                    autoComplete="name"
+                    aria-invalid={Boolean(fieldErrors.caseOwnerName)}
+                  />
+                  {inlineFieldError('caseOwnerName')}
+                </div>
                 <div className={fgClass('fullName')} id="case-field-fullName">
                   <label htmlFor="case-input-fullName">{t.labelFullName}</label>
                   <input

@@ -156,6 +156,7 @@ function normalizePersonalDetails(body) {
       monthlyRentAmount,
       rentDeclarationOptedOut,
       adultsOnlyAddress,
+      caseOwnerName,
     } = body;
 
     let familyChildren = [];
@@ -175,6 +176,7 @@ function normalizePersonalDetails(body) {
       address,
       personalDetails: {
         form: 'food_stamps_eligibility',
+        caseOwnerName: String(caseOwnerName || '').trim().slice(0, 200),
         fullName: fn,
         adultsOnlyAddress: String(adultsOnlyAddress || '').trim().slice(0, 500),
         dob,
@@ -248,6 +250,9 @@ export const submitCase = async (req, res) => {
         error: ERROR_MESSAGES.CASES.CITIZENSHIP_COUNTRY_REQUIRED,
         code: 'CITIZENSHIP_COUNTRY_REQUIRED',
       });
+    }
+    if (pdNorm.form === 'food_stamps_eligibility' && !String(pdNorm.caseOwnerName || '').trim()) {
+      return res.status(400).json({ error: 'נא למלא שם בעל הקייס.' });
     }
 
     const renewalDate = new Date();
@@ -812,6 +817,9 @@ export const updateMyCase = async (req, res) => {
         error: ERROR_MESSAGES.CASES.CITIZENSHIP_COUNTRY_REQUIRED,
         code: 'CITIZENSHIP_COUNTRY_REQUIRED',
       });
+    }
+    if (pdNorm.form === 'food_stamps_eligibility' && !String(pdNorm.caseOwnerName || '').trim()) {
+      return res.status(400).json({ error: 'נא למלא שם בעל הקייס.' });
     }
 
     const attachmentsArray = Array.isArray(attachmentsRaw) ? attachmentsRaw : [];

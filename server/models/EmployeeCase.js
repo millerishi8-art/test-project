@@ -36,13 +36,39 @@ export function normalizeEmployeeCaseCategory(raw) {
   return null;
 }
 
+const DURATION_MARK = '\u001e';
+
+/** שם בעל הכייס + דקות, כשעמודת duration_minutes עדיין לא קיימת בטבלה */
+function unpackCaseNumber(raw) {
+  const text = String(raw || '');
+  const mark = text.indexOf(DURATION_MARK);
+  if (mark === -1) return { caseNumber: text, packedMinutes: null };
+  const caseNumber = text.slice(0, mark);
+  const packedMinutes = Number(text.slice(mark + DURATION_MARK.length));
+  return {
+    caseNumber,
+    packedMinutes: Number.isFinite(packedMinutes) && packedMinutes > 0 ? packedMinutes : null,
+  };
+}
+
+function packCaseNumber(caseNumber, durationMinutes) {
+  const name = String(caseNumber || '').trim();
+  if (!durationMinutes) return name;
+  return `${name}${DURATION_MARK}${durationMinutes}`;
+}
+
 function rowToEmployeeCase(row) {
   if (!row) return null;
+  const unpacked = unpackCaseNumber(row.case_number || '');
+  const fromColumn = Number(row.duration_minutes);
+  const durationMinutes =
+    Number.isFinite(fromColumn) && fromColumn > 0 ? fromColumn : unpacked.packedMinutes;
   return {
     id: String(row.id),
     userId: row.user_id ? String(row.user_id) : null,
-    caseNumber: row.case_number || '',
+    caseNumber: unpacked.caseNumber,
     category: row.category || '',
+    durationMinutes: durationMinutes || null,
     isCompleted: row.is_completed !== false,
     isPaid: row.is_paid === true,
     isArchived: row.is_archived === true,
@@ -50,6 +76,16 @@ function rowToEmployeeCase(row) {
     paidAt: row.paid_at || null,
     archivedAt: row.archived_at || null,
   };
+}
+
+let durationColumnKnown = null;
+
+async function supportsDurationColumn() {
+  if (durationColumnKnown != null) return durationColumnKnown;
+  const sb = getSupabaseAdmin();
+  const { error } = await sb.from(TABLE).select('duration_minutes').limit(1);
+  durationColumnKnown = !error;
+  return durationColumnKnown;
 }
 
 export const readEmployeeCases = async ({ includeArchived = false } = {}) => {
@@ -75,16 +111,30 @@ export const findEmployeeCaseById = async (id) => {
   return rowToEmployeeCase(data);
 };
 
-export const createEmployeeCase = async ({ userId, caseNumber, category, isCompleted = true }) => {
+export const createEmployeeCase = async ({
+  userId,
+  caseNumber,
+  category,
+  durationMinutes = null,
+  isCompleted = true,
+}) => {
   const sb = getSupabaseAdmin();
   const normalizedCategory = normalizeEmployeeCaseCategory(category);
   if (!normalizedCategory) {
     throw new Error('INVALID_CATEGORY');
   }
+  const ownerName = String(caseNumber || '').trim();
+  if (!ownerName) {
+    throw new Error('MISSING_CASE_NUMBER');
+  }
+  const minutes =
+    Number.isFinite(Number(durationMinutes)) && Number(durationMinutes) > 0
+      ? Math.round(Number(durationMinutes))
+      : null;
   const record = {
     id: crypto.randomUUID(),
     user_id: String(userId),
-    case_number: String(caseNumber || '').trim(),
+    case_number: ownerName,
     category: normalizedCategory,
     is_completed: isCompleted !== false,
     is_paid: false,
@@ -93,8 +143,10 @@ export const createEmployeeCase = async ({ userId, caseNumber, category, isCompl
     paid_at: null,
     archived_at: null,
   };
-  if (!record.case_number) {
-    throw new Error('MISSING_CASE_NUMBER');
+  if (minutes && (await supportsDurationColumn())) {
+    record.duration_minutes = minutes;
+  } else if (minutes) {
+    record.case_number = packCaseNumber(ownerName, minutes);
   }
   const { data, error } = await sb.from(TABLE).insert(record).select('*').single();
   if (error) throw error;
