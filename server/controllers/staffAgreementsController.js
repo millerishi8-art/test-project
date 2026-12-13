@@ -15,6 +15,7 @@ const STAFF_DISPLAY_NAMES = {
   'michalhezi2@gmail.com': 'מיכל',
   'yudigruenberg@gmail.com': 'יוד גרונברג',
   'chanakapwork@gmail.com': 'מנהלת שיחות',
+  'devora5785@gmail.com': 'דבורה',
 };
 
 function staffDisplayName(email, fallbackName = '') {

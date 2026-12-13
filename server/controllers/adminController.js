@@ -1279,6 +1279,8 @@ const LEGACY_STAGE_LABELS = {
 
 /** ליאור הלוי – הגשת טפסים ואימות מסמכים. מקבלת מייל בלחיצה על «נפתחה בקשה». */
 const FORMS_OWNER_EMAIL = 'lioranwork770@gmail.com';
+/** דבורה – החייגנית. מקבלת מייל בלחיצה על «הגשת טפסים». */
+const DIALER_EMAIL = 'devora5785@gmail.com';
 /** יהודה אברגל ומנהלת השיחות – מקבלים מייל בלחיצה על «נעשה ראיון». */
 const INTERVIEW_OWNER_EMAILS = ['abergelyuda7@gmail.com', 'chanakapwork@gmail.com'];
 
@@ -1361,6 +1363,9 @@ function staffActionNoteFor(stageNum, email) {
   if (stageNum === 1 && e === FORMS_OWNER_EMAIL) {
     return 'נפתחה בקשה. נא להגיש את הטפסים.';
   }
+  if (stageNum === 2 && e === DIALER_EMAIL) {
+    return 'נכנס כייס חדש לאתר. יש לעבוד עליו.';
+  }
   if (stageNum === 3 && INTERVIEW_OWNER_EMAILS.includes(e)) {
     return 'נא לבצע ראיון עם הלקוח.';
   }
@@ -1368,7 +1373,7 @@ function staffActionNoteFor(stageNum, email) {
 }
 
 /**
- * מייל + WhatsApp אישי. «נפתחה בקשה» נשלח לליאור, «נעשה ראיון» ליהודה אברגל.
+ * מייל + WhatsApp אישי. «נפתחה בקשה» נשלח לליאור, «הגשת טפסים» לדבורה, «נעשה ראיון» ליהודה אברגל.
  */
 async function notifyStaffOnCaseStageChange({ stageNum, stageLabel, caseInfo }) {
   const staffEmails = staffRecipientsForStage(stageNum);
