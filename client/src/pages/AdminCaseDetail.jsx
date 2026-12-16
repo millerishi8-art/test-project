@@ -960,6 +960,9 @@ const AdminCaseDetail = () => {
   rememberDownload(c.agentSignatureImageStoragePath, 'חתימת סוכן', mediaFieldToUrl(c.agentSignatureImage));
   rememberDownload(c.hraDetails?.imagePath, 'תמונת HRA', c.hraDetails?.imageUrl);
   rememberDownload(c.hraDetails?.filePath, 'קובץ HRA', c.hraDetails?.fileUrl);
+  (Array.isArray(c.hraDetails?.extraFiles) ? c.hraDetails.extraFiles : []).forEach((file, index) => {
+    rememberDownload(file?.path, `קובץ HRA ${index + 2}`, file?.url);
+  });
   attachmentRows.forEach((row, index) => rememberDownload(row.storagePath, `מסמך ${index + 1}`, row.url));
   savedAddedMembers.forEach((member, memberIndex) => {
     (member.images || []).forEach((image, imageIndex) => {
@@ -1062,23 +1065,26 @@ const AdminCaseDetail = () => {
           ) : null}
         </section>
 
-        {c.hraDetails &&
-        (c.hraDetails.username ||
-          c.hraDetails.password ||
-          c.hraDetails.imageUrl ||
-          c.hraDetails.fileUrl) ? (
+        {hasHraContent(c.hraDetails) ? (
           <section className="admin-case-detail-section admin-case-detail-hra">
             <h2>פרטים מהאתר HRA לכייס</h2>
-            <div className="admin-case-detail-grid">
-              <div className="admin-case-detail-field">
-                <span className="admin-case-detail-label">שם משתמש</span>
-                <span className="admin-case-detail-value">{c.hraDetails.username || '–'}</span>
-              </div>
-              <div className="admin-case-detail-field">
-                <span className="admin-case-detail-label">סיסמה</span>
-                <span className="admin-case-detail-value">{c.hraDetails.password || '–'}</span>
-              </div>
-            </div>
+            {[
+              { username: c.hraDetails.username, password: c.hraDetails.password },
+              ...(Array.isArray(c.hraDetails.extraLogins) ? c.hraDetails.extraLogins : []),
+            ]
+              .filter((login) => String(login?.username || '').trim() || String(login?.password || '').trim())
+              .map((login, index) => (
+                <div key={`hra-login-${index}`} className="admin-case-detail-grid">
+                  <div className="admin-case-detail-field">
+                    <span className="admin-case-detail-label">שם משתמש · כייס {index + 1}</span>
+                    <span className="admin-case-detail-value">{login.username || '–'}</span>
+                  </div>
+                  <div className="admin-case-detail-field">
+                    <span className="admin-case-detail-label">סיסמה · כייס {index + 1}</span>
+                    <span className="admin-case-detail-value">{login.password || '–'}</span>
+                  </div>
+                </div>
+              ))}
             {c.hraDetails.imageUrl ? (
               <DocumentImage
                 src={c.hraDetails.imageUrl}
@@ -1091,19 +1097,24 @@ const AdminCaseDetail = () => {
                 downloadBusy={downloadState === c.hraDetails.imagePath}
               />
             ) : null}
-            {c.hraDetails.fileUrl ? (
-              <div className="admin-case-detail-attachment-card" style={{ marginTop: '0.75rem' }}>
-                <a
-                  className="admin-case-detail-pdf-open-link"
-                  href={c.hraDetails.fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {c.hraDetails.fileName || 'קובץ HRA'} – פתח / הורד
-                </a>
-                {renderDownloadButton(c.hraDetails.filePath, c.hraDetails.fileName || 'קובץ HRA')}
-              </div>
-            ) : null}
+            {[
+              { path: c.hraDetails.filePath, url: c.hraDetails.fileUrl, name: c.hraDetails.fileName },
+              ...(Array.isArray(c.hraDetails.extraFiles) ? c.hraDetails.extraFiles : []),
+            ]
+              .filter((file) => file?.url || file?.path)
+              .map((file, index) => (
+                <div key={`hra-file-${index}`} className="admin-case-detail-attachment-card" style={{ marginTop: '0.75rem' }}>
+                  <a
+                    className="admin-case-detail-pdf-open-link"
+                    href={file.url || undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {file.name || `קובץ HRA ${index + 1}`} – פתח / הורד
+                  </a>
+                  {renderDownloadButton(file.path, file.name || `קובץ HRA ${index + 1}`)}
+                </div>
+              ))}
           </section>
         ) : null}
 

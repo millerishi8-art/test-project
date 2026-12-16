@@ -111,6 +111,8 @@ function collectCaseFiles(caseData) {
   add(caseData?.agentSignatureImage, 'חתימת-סוכן');
   add(caseData?.hraDetails?.imagePath, 'תמונת-HRA');
   add(caseData?.hraDetails?.filePath, 'קובץ-HRA');
+  const extraHraFiles = Array.isArray(caseData?.hraDetails?.extraFiles) ? caseData.hraDetails.extraFiles : [];
+  extraHraFiles.forEach((file, index) => add(file?.path, `קובץ-HRA-${index + 2}`));
   const meta = Array.isArray(caseData?.attachmentMeta) ? caseData.attachmentMeta : [];
   if (meta.length > 0) {
     meta.forEach((item, index) => add(item?.path, fileLabel(item?.category, index)));
@@ -219,6 +221,7 @@ function protectedCasePaths(caseData) {
       caseData?.agentSignatureImage,
       caseData?.hraDetails?.imagePath,
       caseData?.hraDetails?.filePath,
+      ...(Array.isArray(caseData?.hraDetails?.extraFiles) ? caseData.hraDetails.extraFiles.map((file) => file?.path) : []),
     ]
       .map((item) => canonicalUploadPath(item))
       .filter(Boolean)
@@ -234,6 +237,7 @@ function caseStillUsesPath(caseData, requested) {
     caseData.agentSignatureImage,
     caseData.hraDetails?.imagePath,
     caseData.hraDetails?.filePath,
+    ...(Array.isArray(caseData.hraDetails?.extraFiles) ? caseData.hraDetails.extraFiles.map((file) => file?.path) : []),
     caseData.approvedBenefits?.amountImagePath,
   ];
   if (slots.some((item) => canonicalUploadPath(item) === requested)) return true;
@@ -625,9 +629,35 @@ function isStoragePath(val) {
   return true;
 }
 
+function sanitizeExtraLogins(raw) {
+  if (!Array.isArray(raw)) return [];
+  const logins = [];
+  for (const item of raw.slice(0, 2)) {
+    if (!item || typeof item !== 'object') continue;
+    const username = String(item.username || '').trim().slice(0, 200);
+    const password = String(item.password || '').slice(0, 200);
+    if (!username && !password) continue;
+    logins.push({ username, password });
+  }
+  return logins;
+}
+
+function sanitizeExtraFiles(raw) {
+  if (!Array.isArray(raw)) return [];
+  const files = [];
+  for (const item of raw.slice(0, 2)) {
+    if (!item || typeof item !== 'object') continue;
+    const path = String(item.path || '').trim();
+    if (!isStoragePath(path)) continue;
+    const name = String(item.name || '').trim().slice(0, 180) || null;
+    files.push({ path, name });
+  }
+  return files;
+}
+
 /**
- * מנהל שומר פרטי HRA לתיק: תמונה אחת, קובץ אחד, שם משתמש וסיסמה.
- * Body: { username?, password?, imagePath?, filePath?, fileName?, clearImage?, clearFile? }
+ * מנהל שומר פרטי HRA לתיק: עד שלושה שמות משתמש וסיסמאות, ועד שלושה קבצים.
+ * Body: { username?, password?, extraLogins?, filePath?, fileName?, clearFile?, extraFiles? }
  */
 export const updateCaseHraDetails = async (req, res) => {
   try {
@@ -643,28 +673,24 @@ export const updateCaseHraDetails = async (req, res) => {
     const {
       username,
       password,
-      imagePath,
+      extraLogins,
       filePath,
       fileName,
-      clearImage,
       clearFile,
+      extraFiles,
     } = req.body || {};
 
     const next = {
-      username: username != null ? String(username).trim() : String(prev.username || ''),
-      password: password != null ? String(password) : String(prev.password || ''),
+      username: username != null ? String(username).trim().slice(0, 200) : String(prev.username || ''),
+      password: password != null ? String(password).slice(0, 200) : String(prev.password || ''),
+      extraLogins: Array.isArray(extraLogins) ? sanitizeExtraLogins(extraLogins) : sanitizeExtraLogins(prev.extraLogins),
       imagePath: prev.imagePath || null,
       filePath: prev.filePath || null,
       fileName: prev.fileName || null,
+      extraFiles: Array.isArray(extraFiles) ? sanitizeExtraFiles(extraFiles) : sanitizeExtraFiles(prev.extraFiles),
       updatedAt: new Date().toISOString(),
       updatedBy: (req.user?.email || '').trim().toLowerCase(),
     };
-
-    if (clearImage === true) {
-      next.imagePath = null;
-    } else if (isStoragePath(imagePath)) {
-      next.imagePath = String(imagePath).trim();
-    }
 
     if (clearFile === true) {
       next.filePath = null;
