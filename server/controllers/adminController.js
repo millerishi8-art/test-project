@@ -633,11 +633,14 @@ function sanitizeExtraLogins(raw) {
   if (!Array.isArray(raw)) return [];
   const logins = [];
   for (const item of raw.slice(0, 2)) {
-    if (!item || typeof item !== 'object') continue;
-    const username = String(item.username || '').trim().slice(0, 200);
-    const password = String(item.password || '').slice(0, 200);
-    if (!username && !password) continue;
-    logins.push({ username, password });
+    if (!item || typeof item !== 'object') {
+      logins.push({ username: '', password: '' });
+      continue;
+    }
+    logins.push({
+      username: String(item.username || '').trim().slice(0, 200),
+      password: String(item.password || '').slice(0, 200),
+    });
   }
   return logins;
 }
@@ -646,11 +649,16 @@ function sanitizeExtraFiles(raw) {
   if (!Array.isArray(raw)) return [];
   const files = [];
   for (const item of raw.slice(0, 2)) {
-    if (!item || typeof item !== 'object') continue;
+    if (!item || typeof item !== 'object') {
+      files.push({ path: null, name: null });
+      continue;
+    }
     const path = String(item.path || '').trim();
-    if (!isStoragePath(path)) continue;
-    const name = String(item.name || '').trim().slice(0, 180) || null;
-    files.push({ path, name });
+    if (!isStoragePath(path)) {
+      files.push({ path: null, name: null });
+      continue;
+    }
+    files.push({ path, name: String(item.name || '').trim().slice(0, 180) || null });
   }
   return files;
 }

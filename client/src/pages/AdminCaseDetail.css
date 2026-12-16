@@ -130,6 +130,24 @@
   border-bottom: none;
 }
 
+.admin-hra-account {
+  margin-top: 0.85rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid #99f6e4;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.admin-hra-account h3 {
+  margin: 0 0 0.7rem;
+  color: #0f766e;
+  font-size: 1.05rem;
+}
+
+.admin-hra-account .admin-case-detail-attachment-card {
+  margin-top: 0.75rem;
+}
+
 .admin-case-card-order-section {
   background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
   border: 1px solid #d7e6f5;

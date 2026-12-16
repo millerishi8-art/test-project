@@ -1068,23 +1068,60 @@ const AdminCaseDetail = () => {
         {hasHraContent(c.hraDetails) ? (
           <section className="admin-case-detail-section admin-case-detail-hra">
             <h2>פרטים מהאתר HRA לכייס</h2>
-            {[
-              { username: c.hraDetails.username, password: c.hraDetails.password },
-              ...(Array.isArray(c.hraDetails.extraLogins) ? c.hraDetails.extraLogins : []),
-            ]
-              .filter((login) => String(login?.username || '').trim() || String(login?.password || '').trim())
-              .map((login, index) => (
-                <div key={`hra-login-${index}`} className="admin-case-detail-grid">
-                  <div className="admin-case-detail-field">
-                    <span className="admin-case-detail-label">שם משתמש · כייס {index + 1}</span>
-                    <span className="admin-case-detail-value">{login.username || '–'}</span>
-                  </div>
-                  <div className="admin-case-detail-field">
-                    <span className="admin-case-detail-label">סיסמה · כייס {index + 1}</span>
-                    <span className="admin-case-detail-value">{login.password || '–'}</span>
-                  </div>
-                </div>
-              ))}
+            {(() => {
+              const logins = [
+                { username: c.hraDetails.username, password: c.hraDetails.password },
+                ...(Array.isArray(c.hraDetails.extraLogins) ? c.hraDetails.extraLogins : []),
+              ];
+              const files = [
+                { path: c.hraDetails.filePath, url: c.hraDetails.fileUrl, name: c.hraDetails.fileName },
+                ...(Array.isArray(c.hraDetails.extraFiles) ? c.hraDetails.extraFiles : []),
+              ];
+              const count = Math.max(logins.length, files.length);
+              const accounts = [];
+              for (let index = 0; index < count; index += 1) {
+                const login = logins[index] || {};
+                const file = files[index] || {};
+                const hasLogin = String(login.username || '').trim() || String(login.password || '').trim();
+                const hasFile = Boolean(file.url || file.path);
+                if (!hasLogin && !hasFile) continue;
+                accounts.push({ login, file, index });
+              }
+              return accounts.map(({ login, file, index }) => {
+                const owner = String(login.username || '').trim();
+                return (
+                  <article key={`hra-account-${index}`} className="admin-hra-account">
+                    <h3>{owner ? `כייס ${index + 1} · ${owner}` : `כייס ${index + 1}`}</h3>
+                    <div className="admin-case-detail-grid">
+                      <div className="admin-case-detail-field">
+                        <span className="admin-case-detail-label">שם משתמש</span>
+                        <span className="admin-case-detail-value">{login.username || '–'}</span>
+                      </div>
+                      <div className="admin-case-detail-field">
+                        <span className="admin-case-detail-label">סיסמה</span>
+                        <span className="admin-case-detail-value">{login.password || '–'}</span>
+                      </div>
+                    </div>
+                    {file.url || file.path ? (
+                      <div className="admin-case-detail-attachment-card">
+                        <span className="admin-case-detail-label">{owner ? `הקובץ של ${owner}` : 'הקובץ של הכייס'}</span>
+                        <a
+                          className="admin-case-detail-pdf-open-link"
+                          href={file.url || undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {file.name || 'קובץ HRA'} – פתח / הורד
+                        </a>
+                        {renderDownloadButton(file.path, file.name || `קובץ HRA ${index + 1}`)}
+                      </div>
+                    ) : (
+                      <p className="admin-case-detail-value">אין קובץ לשם המשתמש הזה</p>
+                    )}
+                  </article>
+                );
+              });
+            })()}
             {c.hraDetails.imageUrl ? (
               <DocumentImage
                 src={c.hraDetails.imageUrl}
@@ -1097,24 +1134,6 @@ const AdminCaseDetail = () => {
                 downloadBusy={downloadState === c.hraDetails.imagePath}
               />
             ) : null}
-            {[
-              { path: c.hraDetails.filePath, url: c.hraDetails.fileUrl, name: c.hraDetails.fileName },
-              ...(Array.isArray(c.hraDetails.extraFiles) ? c.hraDetails.extraFiles : []),
-            ]
-              .filter((file) => file?.url || file?.path)
-              .map((file, index) => (
-                <div key={`hra-file-${index}`} className="admin-case-detail-attachment-card" style={{ marginTop: '0.75rem' }}>
-                  <a
-                    className="admin-case-detail-pdf-open-link"
-                    href={file.url || undefined}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {file.name || `קובץ HRA ${index + 1}`} – פתח / הורד
-                  </a>
-                  {renderDownloadButton(file.path, file.name || `קובץ HRA ${index + 1}`)}
-                </div>
-              ))}
           </section>
         ) : null}
 
