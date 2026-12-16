@@ -5,6 +5,7 @@ import {
   findCasesByUserId,
   createCase,
   updateCase,
+  isStaffAgreementRecord,
 } from '../models/Case.js';
 import {
   CASE_STATUS,
@@ -28,6 +29,8 @@ import {
   utcTodayYyyyMmDd,
 } from '../utils/deferredPaymentDates.js';
 import { signMediaIfStoragePath, withSignedCaseMediaForAdmin, withoutClientHiddenFields } from '../utils/caseMediaUrls.js';
+import { caseOwnerNameError, normalizeCaseOwnerName } from '../utils/caseOwnerName.js';
+import { recordAdminCaseChange } from '../services/adminChangeNotice.js';
 import {
   CREDIT_AGREEMENT_TEXT,
   CREDIT_AGREEMENT_TYPE,
@@ -899,6 +902,52 @@ export const updateMyCase = async (req, res) => {
   } catch (error) {
     console.error('updateMyCase error:', error);
     return res.status(500).json({ error: 'שגיאה בעדכון התיק' });
+  }
+};
+
+/**
+ * בעל החשבון מעדכן את שם בעל הקייס בלי לפתוח מחדש את כל הטופס.
+ * לכל קייס שם משלו, גם כשאותו משתמש פתח כמה קייסים.
+ * PATCH /cases/:caseId/owner-name  Body: { caseOwnerName: string }
+ */
+export const updateMyCaseOwnerName = async (req, res) => {
+  try {
+    await connectToDatabase();
+    const caseData = await findCaseById(req.params.caseId);
+    if (!caseData || isStaffAgreementRecord(caseData) || String(caseData.userId) !== String(req.user.id)) {
+      return res.status(404).json({ error: ERROR_MESSAGES.CASES.CASE_NOT_FOUND });
+    }
+    const error = caseOwnerNameError(req.body?.caseOwnerName);
+    if (error) return res.status(400).json({ error });
+    const caseOwnerName = normalizeCaseOwnerName(req.body?.caseOwnerName);
+    const currentPd =
+      caseData.personalDetails && typeof caseData.personalDetails === 'object' && !Array.isArray(caseData.personalDetails)
+        ? { ...caseData.personalDetails }
+        : {};
+    const previousName = normalizeCaseOwnerName(currentPd.caseOwnerName);
+    currentPd.caseOwnerName = caseOwnerName;
+    const updated = await updateCase(caseData.id, { personalDetails: currentPd });
+    const actor = await findUserById(req.user.id);
+    const actorName = String(actor?.name || req.user?.email || 'לקוח').trim();
+    await recordAdminCaseChange({
+      req,
+      caseData,
+      actorName,
+      title: 'הלקוח עדכן שם בעל הקייס',
+      steps: [
+        `מי עדכן: ${actorName}`,
+        `שם קודם: ${previousName || 'לא הוגדר'}`,
+        `שם חדש: ${caseOwnerName}`,
+      ],
+    });
+    return res.json({
+      message: 'שם בעל הקייס עודכן',
+      caseOwnerName,
+      case: withoutClientHiddenFields(updated),
+    });
+  } catch (error) {
+    console.error('updateMyCaseOwnerName error:', error);
+    return res.status(500).json({ error: 'שגיאה בשמירת שם בעל הקייס' });
   }
 };
 

@@ -47,6 +47,81 @@
   border-bottom: 2px solid #e8ebf7;
 }
 
+.admin-case-owner-section {
+  background: #f8fbff;
+  border: 1px solid #d7e6f5;
+  border-radius: 16px;
+  padding: 1.1rem 1.2rem 1.25rem;
+}
+
+.admin-case-owner-hint {
+  margin: 0 0 1rem;
+  color: #475569;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.admin-case-owner-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.admin-case-owner-field {
+  flex: 1 1 16rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: #334155;
+  font-weight: 700;
+}
+
+.admin-case-owner-field input {
+  min-height: 48px;
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.admin-case-owner-field input:focus {
+  outline: 2px solid #1e6bb8;
+  border-color: #1e6bb8;
+}
+
+.admin-case-owner-save {
+  min-height: 48px;
+  padding: 0.7rem 1.25rem;
+  border: none;
+  border-radius: 12px;
+  background: #1e6bb8;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-case-owner-save:hover:not(:disabled) {
+  background: #1565c0;
+}
+
+.admin-case-owner-save:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-case-owner-saved {
+  margin: 0.75rem 0 0;
+  color: #166534;
+  font-weight: 700;
+}
+
 .admin-case-detail-hra {
   background: #f0fdfa;
   border: 1px solid #99f6e4;

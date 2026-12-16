@@ -10,6 +10,7 @@ import {
   confirmCaseCompleted,
   scheduleFutureRenewal,
   updateCaseStatus,
+  updateCaseOwnerName,
   updateCaseFormText,
   updateCaseProcessing,
   updateCaseHraDetails,
@@ -49,6 +50,7 @@ router.get('/cases/:id', getCaseById);
 router.get('/notices/unseen', getUnseenAdminNotices);
 router.post('/notices/:id/ack', ackAdminNotice);
 router.patch('/cases/:id', updateCaseStatus);
+router.patch('/cases/:id/owner-name', updateCaseOwnerName);
 router.patch('/cases/:id/form-text', updateCaseFormText);
 router.patch('/cases/:id/processing', updateCaseProcessing);
 router.patch('/cases/:id/hra', updateCaseHraDetails);

@@ -11,6 +11,7 @@ import {
   clientCanEditSubmittedCase,
 } from '../utils/caseProcessingStages';
 import AgentSupportInline from '../components/AgentSupportInline';
+import CaseOwnerName from '../components/CaseOwnerName';
 import ShareCaseButton from '../components/ShareCaseButton';
 import '../styles/caseStageTones.css';
 import './CaseStatus.css';
@@ -54,6 +55,74 @@ function getTimelineSteps(c, t) {
   });
 }
 
+function CaseOwnerEditor({ caseId, savedName, t, onSaved }) {
+  const [value, setValue] = useState(savedName);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [savedFlash, setSavedFlash] = useState(false);
+  const normalized = value.trim().replace(/\s+/g, ' ');
+  const unchanged = normalized === String(savedName || '').trim();
+
+  useEffect(() => {
+    setValue(savedName);
+  }, [savedName]);
+
+  const save = async (e) => {
+    e.preventDefault();
+    if (!normalized || saving) {
+      setError(t.ownerRequired);
+      setSavedFlash(false);
+      return;
+    }
+    setSaving(true);
+    setError('');
+    setSavedFlash(false);
+    try {
+      const res = await axios.patch(`/cases/${caseId}/owner-name`, { caseOwnerName: normalized });
+      const name = String(res.data?.caseOwnerName || normalized);
+      onSaved(caseId, name);
+      setSavedFlash(true);
+    } catch (err) {
+      setError(err.response?.data?.error || t.ownerError);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="case-owner-editor" onSubmit={save}>
+      <div className="case-owner-editor-current">
+        <span className="case-owner-editor-label">{t.caseOwner}</span>
+        <CaseOwnerName name={savedName} emptyLabel={t.ownerMissing} />
+      </div>
+      <div className="case-owner-editor-row">
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setSavedFlash(false);
+            setError('');
+          }}
+          maxLength={200}
+          placeholder={t.ownerPlaceholder}
+          aria-label={t.caseOwner}
+          autoComplete="name"
+          dir="auto"
+          disabled={saving}
+          required
+        />
+        <button type="submit" disabled={saving || unchanged}>
+          {saving ? t.ownerSaving : t.ownerSave}
+        </button>
+      </div>
+      <p className="case-owner-editor-hint">{t.ownerHint}</p>
+      {error ? <p className="case-owner-editor-error">{error}</p> : null}
+      {savedFlash ? <p className="case-owner-editor-saved">{t.ownerSaved}</p> : null}
+    </form>
+  );
+}
+
 const CaseStatus = () => {
   const navigate = useNavigate();
   const { language, toggleLanguage } = useLanguage();
@@ -77,6 +146,16 @@ const CaseStatus = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleOwnerSaved = (caseId, name) => {
+    setCases((prev) =>
+      prev.map((item) =>
+        item.id === caseId
+          ? { ...item, personalDetails: { ...(item.personalDetails || {}), caseOwnerName: name } }
+          : item
+      )
+    );
   };
 
   const getBenefitTitle = (type) => {
@@ -141,10 +220,13 @@ const CaseStatus = () => {
                     key={c.id}
                     className={`case-status-item ${getCaseStageToneClass(c)}`.trim()}
                   >
+                    <CaseOwnerEditor
+                      caseId={c.id}
+                      savedName={String(c.personalDetails?.caseOwnerName || '').trim()}
+                      t={t}
+                      onSaved={handleOwnerSaved}
+                    />
                     <div className="case-status-item-header">
-                      <span className="case-status-item-value">
-                        {t.caseOwner}: {String(c.personalDetails?.caseOwnerName || '').trim() || '—'}
-                      </span>
                       <span className="case-status-item-value case-status-badge">
                         {getClientStatusLabel(c)}
                       </span>
@@ -235,11 +317,12 @@ const CaseStatus = () => {
                       <ShareCaseButton
                         language={language}
                         title={(() => {
-                          const who = String(c.personalDetails?.fullName || '').trim();
+                          const who = String(c.personalDetails?.caseOwnerName || c.personalDetails?.fullName || '').trim();
                           if (language === 'he') return who ? `כייס של ${who}` : 'הכייס שלי';
                           return who ? `Case of ${who}` : 'My case';
                         })()}
                         lines={[
+                          `${t.caseOwner}: ${String(c.personalDetails?.caseOwnerName || '').trim() || t.ownerMissing}`,
                           `${t.benefitType}: ${getBenefitTitle(c.benefitType)}`,
                           `${t.status}: ${getClientStatusLabel(c)}`,
                           c.renewalDate

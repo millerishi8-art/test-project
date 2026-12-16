@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { caseProcessStartedAt, explicitStageNumberFromLabel, getCaseStageToneClass, pocketStatusLabel, PROCESSING_STAGE_OPTIONS } from '../utils/caseProcessingStages';
 import CaseProcessingTimer from '../components/CaseProcessingTimer';
+import CaseOwnerName from '../components/CaseOwnerName';
 import CaseApprovalFields from '../components/CaseApprovalFields';
 import '../styles/caseStageTones.css';
 import './AdminPanel.css';
@@ -214,7 +215,9 @@ const AdminCaseProcessing = () => {
                   key={caseItem.id}
                   className={getCaseStageToneClass(caseItem) || undefined}
                 >
-                  <td data-label="שם בעל הקייס">{String(caseItem.personalDetails?.caseOwnerName || '').trim() || '—'}</td>
+                  <td data-label="שם בעל הקייס">
+                    <CaseOwnerName name={caseItem.personalDetails?.caseOwnerName} />
+                  </td>
                   <td data-label="שם משתמש">{caseItem.userName}</td>
                   <td data-label="אימייל">{caseItem.userEmail}</td>
                   <td data-label="טלפון">{caseItem.userPhone}</td>

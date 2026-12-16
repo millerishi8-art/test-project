@@ -305,13 +305,22 @@ const AdminCaseDetail = () => {
   const [downloadError, setDownloadError] = useState('');
   const [removingPath, setRemovingPath] = useState('');
   const [imageDropMemberId, setImageDropMemberId] = useState('');
+  const [ownerNameDraft, setOwnerNameDraft] = useState('');
+  const [ownerSaving, setOwnerSaving] = useState(false);
+  const [ownerError, setOwnerError] = useState('');
+  const [ownerSaved, setOwnerSaved] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const fetchCase = async () => {
       try {
         const res = await axios.get(`/admin/cases/${caseId}`);
-        if (!cancelled) setCaseData(res.data);
+        if (!cancelled) {
+          setCaseData(res.data);
+          setOwnerNameDraft(String(res.data?.personalDetails?.caseOwnerName || ''));
+          setOwnerSaved(false);
+          setOwnerError('');
+        }
       } catch (err) {
         if (!cancelled) {
           setError(err.response?.status === 404 ? 'תיק לא נמצא' : 'שגיאה בטעינת התיק');
@@ -333,6 +342,31 @@ const AdminCaseDetail = () => {
       hour: '2-digit',
       minute: '2-digit',
     });
+  };
+
+  const saveOwnerName = async (e) => {
+    e.preventDefault();
+    const name = ownerNameDraft.trim().replace(/\s+/g, ' ');
+    if (!name || ownerSaving) {
+      setOwnerError('נא למלא שם בעל הקייס.');
+      setOwnerSaved(false);
+      return;
+    }
+    setOwnerSaving(true);
+    setOwnerError('');
+    setOwnerSaved(false);
+    try {
+      const res = await axios.patch(`/admin/cases/${caseId}/owner-name`, { caseOwnerName: name });
+      const next = res.data?.case;
+      setCaseData((prev) => (prev && next ? { ...prev, ...next } : next || prev));
+      setOwnerNameDraft(String(res.data?.caseOwnerName || name));
+      setTextDraft((prev) => (prev ? { ...prev, caseOwnerName: name } : prev));
+      setOwnerSaved(true);
+    } catch (err) {
+      setOwnerError(err.response?.data?.error || 'שגיאה בשמירת השם');
+    } finally {
+      setOwnerSaving(false);
+    }
   };
 
   const handleStatusChange = async (e) => {
@@ -526,6 +560,7 @@ const AdminCaseDetail = () => {
         },
       });
       setCaseData((prev) => (prev && res.data.case ? { ...prev, ...res.data.case } : res.data.case || prev));
+      setOwnerNameDraft(String(res.data?.case?.personalDetails?.caseOwnerName || textDraft.caseOwnerName || ''));
       setEditingText(false);
       setTextDraft(null);
     } catch (err) {
@@ -1007,14 +1042,47 @@ const AdminCaseDetail = () => {
           </div>
         </section>
 
-        <section className="admin-case-detail-section">
+        <section className="admin-case-detail-section admin-case-owner-section">
           <h2>בעל הקייס</h2>
-          <div className="admin-case-detail-grid">
-            <div className="admin-case-detail-field">
-              <span className="admin-case-detail-label">שם בעל הקייס</span>
-              <span className="admin-case-detail-value">{c.personalDetails?.caseOwnerName || '—'}</span>
-            </div>
-          </div>
+          <p className="admin-case-owner-hint">
+            האדם שהפרטים בקייס משויכים אליו. זה לא שם המשתמש שנכנס לאתר. לכל קייס נרשם בעל קייס משלו, גם כשאותו משתמש פותח כמה קייסים.
+          </p>
+          <form className="admin-case-owner-form" onSubmit={saveOwnerName}>
+            <label className="admin-case-owner-field" htmlFor="admin-case-owner-name">
+              <span>שם בעל הקייס</span>
+              <input
+                id="admin-case-owner-name"
+                type="text"
+                value={ownerNameDraft}
+                onChange={(e) => {
+                  setOwnerNameDraft(e.target.value);
+                  setOwnerSaved(false);
+                  setOwnerError('');
+                }}
+                maxLength={200}
+                placeholder="שם פרטי ושם משפחה"
+                autoComplete="name"
+                dir="auto"
+                disabled={ownerSaving}
+                required
+              />
+            </label>
+            <button
+              type="submit"
+              className="admin-case-owner-save"
+              disabled={
+                ownerSaving ||
+                ownerNameDraft.trim().replace(/\s+/g, ' ') ===
+                  String(c.personalDetails?.caseOwnerName || '').trim()
+              }
+            >
+              {ownerSaving ? 'שומר...' : 'שמירת השם'}
+            </button>
+          </form>
+          {ownerError ? <p className="admin-case-detail-error">{ownerError}</p> : null}
+          {ownerSaved ? (
+            <p className="admin-case-owner-saved">השם נשמר. הוא מופיע בניהול הלקוחות ובאתר של בעל החשבון.</p>
+          ) : null}
         </section>
 
         {c.hraDetails &&

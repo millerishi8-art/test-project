@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext.jsx';
 import HraDetailsModal, { hasHraContent } from '../components/HraDetailsModal.jsx';
+import CaseOwnerName from '../components/CaseOwnerName.jsx';
 import { CaseInterimNotesButton } from '../components/CaseInterimNotes.jsx';
 import FutureRenewalButton from '../components/FutureRenewalButton.jsx';
 import ShareCaseButton from '../components/ShareCaseButton.jsx';
@@ -31,7 +32,7 @@ const SIX_MONTHS_MS = 6 * 30 * 24 * 60 * 60 * 1000;
 
 function caseOwnerLabel(c) {
   const name = String(c?.personalDetails?.caseOwnerName || '').trim();
-  return name || '—';
+  return name || 'לא הוגדר';
 }
 
 function isCreditAgreementCase(c) {
@@ -642,7 +643,9 @@ const AdminPanel = () => {
                                     key={caseItem.id}
                                     className={getCaseStageToneClass(caseItem) || undefined}
                                   >
-                                    <td data-label="שם בעל הקייס">{caseOwnerLabel(caseItem)}</td>
+                                    <td data-label="שם בעל הקייס">
+                                      <CaseOwnerName name={caseItem.personalDetails?.caseOwnerName} />
+                                    </td>
                                     <td data-label="סוג הטבה">{getBenefitTitle(caseItem.benefitType)}</td>
                                     <td data-label="תאריך התחלת הליך">{caseProcessStartedAt(caseItem) ? formatDate(caseProcessStartedAt(caseItem)) : '—'}</td>
                                     <td data-label="סטטוס">
@@ -817,7 +820,9 @@ const AdminPanel = () => {
                       key={caseItem.id}
                       className={getCaseStageToneClass(caseItem) || undefined}
                     >
-                      <td data-label="שם בעל הקייס">{caseOwnerLabel(caseItem)}</td>
+                      <td data-label="שם בעל הקייס">
+                        <CaseOwnerName name={caseItem.personalDetails?.caseOwnerName} />
+                      </td>
                       <td data-label="שם משתמש">{caseItem.userName}</td>
                       <td data-label="אימייל">{caseItem.userEmail}</td>
                       <td data-label="טלפון">{caseItem.userPhone}</td>

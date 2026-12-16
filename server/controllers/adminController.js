@@ -28,6 +28,7 @@ import { storagePathOf, withSignedCaseMediaForAdmin } from '../utils/caseMediaUr
 import { deleteFromSupabase, downloadFromSupabase } from '../services/supabaseStorage.js';
 import { zipStore } from '../utils/zipStore.js';
 import { recordAdminCaseChange, processingChangeSteps, statusChangeSteps } from '../services/adminChangeNotice.js';
+import { caseOwnerNameError, normalizeCaseOwnerName } from '../utils/caseOwnerName.js';
 import {
   listUnseenAdminNotices,
   markAdminNoticeSeen,
@@ -953,6 +954,48 @@ export const updateCaseStatus = async (req, res) => {
   } catch (error) {
     console.error('updateCaseStatus error:', error);
     return res.status(500).json({ error: 'שגיאה בעדכון הסטטוס' });
+  }
+};
+
+/**
+ * כל מנהל עם גישה לתיק יכול לעדכן את שם בעל הקייס, בלי לפתוח את עריכת המלל המלאה.
+ * PATCH /admin/cases/:id/owner-name  Body: { caseOwnerName: string }
+ */
+export const updateCaseOwnerName = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const caseData = await findCaseById(id);
+    if (!caseData || isStaffAgreementRecord(caseData)) {
+      return res.status(404).json({ error: 'תיק לא נמצא' });
+    }
+    if (caseDeskDenied(req, res, caseData)) return;
+    const error = caseOwnerNameError(req.body?.caseOwnerName);
+    if (error) return res.status(400).json({ error });
+    const caseOwnerName = normalizeCaseOwnerName(req.body?.caseOwnerName);
+    const currentPd =
+      caseData.personalDetails && typeof caseData.personalDetails === 'object' && !Array.isArray(caseData.personalDetails)
+        ? { ...caseData.personalDetails }
+        : {};
+    const previousName = normalizeCaseOwnerName(currentPd.caseOwnerName);
+    currentPd.caseOwnerName = caseOwnerName;
+    const updated = await updateCase(id, { personalDetails: currentPd });
+    const signed = await withSignedCaseMediaForAdmin(updated);
+    const { authorName } = await resolveActorName(req);
+    await recordAdminCaseChange({
+      req,
+      caseData,
+      actorName: authorName,
+      title: 'עודכן שם בעל הקייס',
+      steps: [
+        `מי עדכן: ${authorName}`,
+        `שם קודם: ${previousName || 'לא הוגדר'}`,
+        `שם חדש: ${caseOwnerName}`,
+      ],
+    });
+    return res.json({ message: 'שם בעל הקייס עודכן', case: signed, caseOwnerName });
+  } catch (error) {
+    console.error('updateCaseOwnerName error:', error);
+    return res.status(500).json({ error: 'שגיאה בשמירת שם בעל הקייס' });
   }
 };
 

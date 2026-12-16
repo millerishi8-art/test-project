@@ -7,6 +7,7 @@ import {
   getMyCases,
   getMyCaseById,
   updateMyCase,
+  updateMyCaseOwnerName,
   renewCase,
   requestDeferredPayment,
   submitDeferredPaymentProposedDeadline,
@@ -26,6 +27,7 @@ router.post('/defer-payment-proposed-deadline', submitDeferredPaymentProposedDea
 router.get('/', getMyCases);
 router.get('/:caseId', getMyCaseById);
 router.put('/:caseId', updateMyCase);
+router.patch('/:caseId/owner-name', updateMyCaseOwnerName);
 router.put('/:caseId/renew', renewCase);
 
 export default router;
