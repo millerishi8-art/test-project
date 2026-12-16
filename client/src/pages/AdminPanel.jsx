@@ -380,12 +380,7 @@ const AdminPanel = () => {
 
   const caseShareProps = (caseItem, name) => {
     const renewal = formatRenewalDay(effectiveCaseRenewalDate(caseItem));
-    const hasStage = Boolean(String(caseItem.detailedAdminStatus || '').trim());
-    const statusText = hasStage
-      ? pocketStatusLabel(caseItem)
-      : caseItem.futureRenewalScheduled === true
-        ? 'נועד לחידוש עתידי'
-        : statusLabel(caseItem.status);
+    const statusText = pocketStatusLabel(caseItem);
     return {
       title: `כייס של ${name || caseItem.personalDetails?.fullName || 'לקוח'}`,
       lines: [
@@ -649,8 +644,8 @@ const AdminPanel = () => {
                                     <td data-label="סוג הטבה">{getBenefitTitle(caseItem.benefitType)}</td>
                                     <td data-label="תאריך התחלת הליך">{caseProcessStartedAt(caseItem) ? formatDate(caseProcessStartedAt(caseItem)) : '—'}</td>
                                     <td data-label="סטטוס">
-                                      <span className={`status-badge ${caseItem.status || ''}`}>
-                                        {statusLabel(caseItem.status)}
+                                      <span className="status-badge">
+                                        {pocketStatusLabel(caseItem)}
                                       </span>
                                       <CaseProcessingTimer caseItem={caseItem} compact />
                                     </td>
@@ -835,8 +830,8 @@ const AdminPanel = () => {
                         </span>
                       </td>
                       <td data-label="סטטוס תיק">
-                        <span className={`status-badge ${caseItem.status}`}>
-                          {statusLabel(caseItem.status)}
+                        <span className="status-badge">
+                          {pocketStatusLabel(caseItem)}
                         </span>
                         <CaseProcessingTimer caseItem={caseItem} compact />
                       </td>

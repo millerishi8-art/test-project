@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { caseStatusTranslations } from '../translations/caseStatus';
 import {
-  getProcessingStageNumber,
+  explicitStageNumberFromLabel,
   isCaseProcessingSuccessfulEnd,
   getCaseStageToneClass,
   clientCanEditSubmittedCase,
@@ -28,7 +28,7 @@ function getTimelineSteps(c, t) {
     { id: 4, title: t.processStep4 },
     { id: 5, title: t.processStep5 },
   ];
-  const stage = getProcessingStageNumber(c);
+  const stage = explicitStageNumberFromLabel(c?.detailedAdminStatus);
   const renewal = Boolean(c?.adminConfirmedCompleted);
   const order = flow.map((step) => step.id);
   const at = order.indexOf(stage);
@@ -46,7 +46,7 @@ function getTimelineSteps(c, t) {
       if (step.id === 4) state = 'rejected';
       else if (i < order.indexOf(4)) state = 'completed';
     } else if (stage === 0) {
-      state = step.id === 1 ? 'current' : 'future';
+      state = 'future';
     } else if (at >= 0) {
       if (i < at) state = 'completed';
       else if (i === at) state = 'current';
@@ -165,16 +165,16 @@ const CaseStatus = () => {
 
   /** תווית סטטוס בראש הכרטיס – תואמת את השלב הנוכחי כמו במסך המנהל */
   const getClientStatusLabel = (c) => {
-    if (!c) return t.processStep1;
+    if (!c) return t.statusNotSet;
     if (c.adminConfirmedCompleted) return t.statusNeedsRenewal;
-    const st = getProcessingStageNumber(c);
+    const st = explicitStageNumberFromLabel(c.detailedAdminStatus);
     if (st === 4) return t.processStep4;
     if (st === 5) return t.processStep5;
-    if (st === 0 || st === 1) return t.processStep1;
+    if (st === 1) return t.processStep1;
     if (st === 2) return t.processStep2;
     if (st === 3) return t.processStep3;
     if (st === 6) return t.processStepDocs;
-    return t.processStep1;
+    return t.statusNotSet;
   };
 
   const locale = language === 'he' ? 'he-IL' : 'en-US';
@@ -227,9 +227,6 @@ const CaseStatus = () => {
                       onSaved={handleOwnerSaved}
                     />
                     <div className="case-status-item-header">
-                      <span className="case-status-item-value case-status-badge">
-                        {getClientStatusLabel(c)}
-                      </span>
                       <span className="case-status-item-value">{getBenefitTitle(c.benefitType)}</span>
                       <span className="case-status-item-value">
                         {new Date(c.createdAt).toLocaleDateString(locale)}

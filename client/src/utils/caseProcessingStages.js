@@ -62,15 +62,13 @@ export const FUTURE_RENEWAL_POCKET_STATUS = 'נועד לחידוש עתידי';
  * שלב עיבוד שהוגדר גובר. בלי שלב, כיס בחידוש עתידי לא מוצג כ«בתהליך».
  */
 export function pocketStatusLabel(c) {
-  if (!c) return 'בתהליך';
+  if (!c) return 'לא סומן';
   const marked = explicitStageNumberFromLabel(c.detailedAdminStatus);
   if (marked) return STAGE_LABEL_BY_NUMBER[marked] || shortStageLabel(c.detailedAdminStatus);
   const raw = String(c.detailedAdminStatus || '').trim();
   if (raw) return raw;
   if (c.futureRenewalScheduled === true) return FUTURE_RENEWAL_POCKET_STATUS;
-  if (c.status === 'approved') return 'הכייס אושר';
-  if (c.status === 'rejected' || c.status === 'closed') return 'הכייס סגור';
-  return 'בתהליך';
+  return 'לא סומן';
 }
 
 /** מתי הצוות התחיל את ההליך (נפתחה בקשה), לא מתי הלקוח שלח את הטופס */

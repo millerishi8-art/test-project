@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useLanguage } from '../context/LanguageContext';
 import { confirmationTranslations } from '../translations/confirmation';
-import { getProcessingStageNumber } from '../utils/caseProcessingStages';
 import './Confirmation.css';
 
 const Confirmation = () => {
@@ -36,19 +35,6 @@ const Confirmation = () => {
   const renewalDate = latestCase
     ? new Date(latestCase.renewalDate).toLocaleDateString(locale)
     : '';
-
-  const getClientStatusLabel = (c) => {
-    if (!c) return t.processStep1;
-    if (c.adminConfirmedCompleted) return t.statusNeedsRenewal;
-    const st = getProcessingStageNumber(c);
-    if (st === 4) return t.processStep4;
-    if (st === 5) return t.processStep5;
-    if (st === 0 || st === 1) return t.processStep1;
-    if (st === 2) return t.processStep2;
-    if (st === 3) return t.processStep3;
-    if (st === 6) return t.processStepDocs;
-    return t.processStep1;
-  };
 
   return (
     <div className="confirmation-container" dir={language === 'he' ? 'rtl' : 'ltr'}>
@@ -83,10 +69,6 @@ const Confirmation = () => {
             <div className="summary-item">
               <span className="summary-label">{t.recommendedRenewal}</span>
               <span className="summary-value renewal-date">{renewalDate}</span>
-            </div>
-            <div className="summary-item">
-              <span className="summary-label">{t.status}</span>
-              <span className="summary-value status">{getClientStatusLabel(latestCase)}</span>
             </div>
           </div>
         )}
