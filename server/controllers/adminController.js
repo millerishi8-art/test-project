@@ -65,9 +65,10 @@ export const getCaseById = async (req, res) => {
       return res.status(404).json({ error: 'תיק לא נמצא' });
     }
     if (caseDeskDenied(req, res, caseData)) return;
-    const users = await readUsers();
-    const user = users.find((u) => u.id === caseData.userId);
-    const caseWithUrls = await withSignedCaseMediaForAdmin(caseData);
+    const [user, caseWithUrls] = await Promise.all([
+      caseData.userId ? findUserById(caseData.userId) : Promise.resolve(null),
+      withSignedCaseMediaForAdmin(caseData),
+    ]);
     res.json({
       ...caseWithUrls,
       userName: user?.name ?? DEFAULT_UNKNOWN,
@@ -359,11 +360,12 @@ export const getAllCases = async (req, res) => {
     }
 
     const actorSeesCredit = isCreditDeskEmail(actorEmail);
+    const usersById = new Map(users.map((user) => [user.id, user]));
     const visibleCases = actorSeesCredit ? cases : cases.filter((c) => !isCreditAgreementCase(c));
     const enrichedCases = visibleCases.map((c) => {
-      const user = users.find((u) => u.id === c.userId);
+      const user = usersById.get(c.userId);
       return {
-        ...c,
+        ...toCaseListItem(c),
         userName: user?.name ?? DEFAULT_UNKNOWN,
         userEmail: user?.email ?? DEFAULT_UNKNOWN,
         userPhone: user?.phone ?? DEFAULT_UNKNOWN,
@@ -383,6 +385,51 @@ function isCreditAgreementCase(caseData) {
   );
 }
 
+const CASE_LIST_HEAVY_KEYS = [
+  'signatureImage',
+  'idCardPhoto',
+  'idCardAnnex',
+  'agentSignatureImage',
+  'attachments',
+  'attachmentMeta',
+  'declarationsHebrew',
+];
+
+/** עותק לרשימות הניהול: בלי תמונות ומסמכים. כרטיס התיק נטען בנפרד כשפותחים אותו. */
+function toCaseListItem(caseRecord) {
+  if (!caseRecord || typeof caseRecord !== 'object') return caseRecord;
+  const item = { ...caseRecord };
+  for (const key of CASE_LIST_HEAVY_KEYS) delete item[key];
+  const pd = item.personalDetails;
+  if (pd && typeof pd === 'object' && !Array.isArray(pd)) {
+    const nextPd = { ...pd };
+    if (Array.isArray(nextPd.addedMembers)) {
+      nextPd.addedMembers = nextPd.addedMembers.map((member) => {
+        if (!member || typeof member !== 'object') return member;
+        if (!Array.isArray(member.images) && !Array.isArray(member.imageUrls)) return member;
+        const nextMember = { ...member };
+        delete nextMember.images;
+        delete nextMember.imageUrls;
+        return nextMember;
+      });
+    }
+    item.personalDetails = nextPd;
+  }
+  return item;
+}
+
+function casesGroupedByUserId(cases) {
+  const grouped = new Map();
+  for (const caseRecord of cases) {
+    const userId = String(caseRecord?.userId || '');
+    if (!userId) continue;
+    const list = grouped.get(userId);
+    if (list) list.push(caseRecord);
+    else grouped.set(userId, [caseRecord]);
+  }
+  return grouped;
+}
+
 /** לקוחות שנרשמו רק דרך קוביית מסגרת האשראי, עם מסמך חתום ותמונות. */
 export const getCreditClients = async (req, res) => {
   try {
@@ -390,12 +437,12 @@ export const getCreditClients = async (req, res) => {
     if (!isCreditDeskEmail(actorEmail)) {
       return res.status(403).json({ error: 'אין הרשאה ללקוחות אשראי' });
     }
-    const cases = await readCases();
-    const users = await readUsers();
+    const [cases, users] = await Promise.all([readCases(), readUsers()]);
+    const usersById = new Map(users.map((user) => [user.id, user]));
     const creditCases = cases.filter(isCreditAgreementCase);
     const enriched = await Promise.all(
       creditCases.map(async (c) => {
-        const user = users.find((u) => u.id === c.userId);
+        const user = usersById.get(c.userId);
         const signed = await withSignedCaseMediaForAdmin(c);
         return {
           ...signed,
@@ -421,13 +468,12 @@ export const getAllUsers = async (req, res) => {
     if (insuranceDeskDenied(req, res)) return;
     const actorEmail = String(req.user?.email || '').trim().toLowerCase();
     const actorSeesCredit = isCreditDeskEmail(actorEmail);
-    const users = await readUsers();
-    
-    // בגלל שזה במערך ולולאה, נעשה את זה בצורה אסינכרונית בטוחה
-    const enrichedUsers = await Promise.all(users.map(async (user) => {
-      const userCases = (await findCasesByUserId(user.id)).filter(
-        (c) => actorSeesCredit || !isCreditAgreementCase(c)
-      );
+    const [users, cases] = await Promise.all([readUsers(), readCases()]);
+    const casesByUser = casesGroupedByUserId(
+      (actorSeesCredit ? cases : cases.filter((c) => !isCreditAgreementCase(c))).map(toCaseListItem)
+    );
+    const enrichedUsers = users.map((user) => {
+      const userCases = casesByUser.get(String(user.id)) || [];
       return {
         id: user.id,
         name: user.name,
@@ -448,7 +494,7 @@ export const getAllUsers = async (req, res) => {
         deferredPaymentProposalSubmittedAt: user.deferredPaymentProposalSubmittedAt || null,
         deferredPaymentDeadlineMustBeBeforeYmd: user.deferredPaymentDeadlineMustBeBeforeYmd || null,
       };
-    }));
+    });
 
     res.json(enrichedUsers);
   } catch (error) {
