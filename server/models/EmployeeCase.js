@@ -14,6 +14,9 @@ export const EMPLOYEE_CASE_CATEGORIES = Object.freeze({
 
 const ALLOWED_CATEGORIES = new Set(Object.values(EMPLOYEE_CASE_CATEGORIES));
 
+/** ערך ישן שעדיין מותר ב-CHECK של חלק ממסדי הנתונים החיים */
+const LEGACY_OPENING_CATEGORY = 'תשלום על פתיחת כייס';
+
 /** מנרמל קטגוריה לערך עברי קנוני */
 export function normalizeEmployeeCaseCategory(raw) {
   const s = String(raw || '').trim();
@@ -67,7 +70,7 @@ function rowToEmployeeCase(row) {
     id: String(row.id),
     userId: row.user_id ? String(row.user_id) : null,
     caseNumber: unpacked.caseNumber,
-    category: row.category || '',
+    category: normalizeEmployeeCaseCategory(row.category) || row.category || '',
     durationMinutes: durationMinutes || null,
     isCompleted: row.is_completed !== false,
     isPaid: row.is_paid === true,
@@ -148,10 +151,32 @@ export const createEmployeeCase = async ({
   } else if (minutes) {
     record.case_number = packCaseNumber(ownerName, minutes);
   }
-  const { data, error } = await sb.from(TABLE).insert(record).select('*').single();
+  let { data, error } = await sb.from(TABLE).insert(record).select('*').single();
+  /*
+   * במסד החי הקטגוריה "פתיחת כייס" עלולה להיחסם ב-CHECK ישן.
+   * הערך הישן מתקבל, ובקריאה הוא מוצג שוב כ"פתיחת כייס".
+   */
+  if (
+    error &&
+    record.category === EMPLOYEE_CASE_CATEGORIES.OPENING_PAYMENT_HE &&
+    isOpeningCategoryRejected(error)
+  ) {
+    const legacyRecord = { ...record, category: LEGACY_OPENING_CATEGORY };
+    ({ data, error } = await sb.from(TABLE).insert(legacyRecord).select('*').single());
+  }
   if (error) throw error;
   return rowToEmployeeCase(data);
 };
+
+function isOpeningCategoryRejected(error) {
+  const code = String(error?.code || '');
+  const msg = String(error?.message || '');
+  return (
+    code === '23514' ||
+    msg.includes('employee_cases_category_check') ||
+    msg.includes('violates check constraint')
+  );
+}
 
 export const updateEmployeeCasePaid = async (id, { isPaid, paidAt = null }) => {
   const sb = getSupabaseAdmin();

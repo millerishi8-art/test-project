@@ -22,6 +22,19 @@ function looksLikeUuid(value) {
   return UUID_RE.test(String(value || '').trim());
 }
 
+/** רק טבלה חסרה באמת — לא שגיאת CHECK או עמודה, שההודעה שלהן כוללת את שם הטבלה */
+function isEmployeeCasesTableMissing(error) {
+  const code = String(error?.code || '');
+  if (code === '42P01' || code === 'PGRST205') return true;
+  if (code === '23514' || code === '42703' || code === 'PGRST204') return false;
+  const msg = String(error?.message || '').toLowerCase();
+  return (
+    msg.includes('could not find the table') ||
+    (msg.includes('employee_cases') &&
+      (msg.includes('does not exist') || msg.includes('schema cache')))
+  );
+}
+
 /** שמות תצוגה קבועים לעובדים (לא כולל מנהל ראשי) */
 const STAFF_DISPLAY_NAMES = {
   'abergelyuda7@gmail.com': 'יהודה אברגל',
@@ -171,8 +184,7 @@ export const listEmployeeCases = async (req, res) => {
     });
   } catch (error) {
     console.error('listEmployeeCases error:', error);
-    const msg = String(error?.message || '');
-    if (msg.includes('employee_cases') || error?.code === '42P01' || error?.code === 'PGRST205') {
+    if (isEmployeeCasesTableMissing(error)) {
       return res.status(503).json({
         error: 'טבלת employee_cases עדיין לא קיימת. הרץ את server/db/employee_cases_schema.sql ב-Supabase.',
         code: 'TABLE_MISSING',
@@ -269,8 +281,7 @@ export const createEmployeeCaseEntry = async (req, res) => {
     if (error?.message === 'MISSING_CASE_NUMBER') {
       return res.status(400).json({ error: 'חובה להזין שם בעל הכייס' });
     }
-    const msg = String(error?.message || '');
-    if (msg.includes('employee_cases') || error?.code === '42P01' || error?.code === 'PGRST205') {
+    if (isEmployeeCasesTableMissing(error)) {
       return res.status(503).json({
         error: 'טבלת employee_cases עדיין לא קיימת. הרץ את server/db/employee_cases_schema.sql ב-Supabase.',
         code: 'TABLE_MISSING',
