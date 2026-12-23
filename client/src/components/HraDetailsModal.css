@@ -169,12 +169,21 @@
 
 .hra-password-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
 }
 
 .hra-password-row input {
   flex: 1;
+  min-width: 10rem;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.hra-password-row .hra-text-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .hra-upload-row {

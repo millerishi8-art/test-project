@@ -250,6 +250,29 @@
   font-size: 1rem;
 }
 
+.admin-secret-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.admin-copy-secret-btn {
+  border: none;
+  background: transparent;
+  color: #1e6bb8;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.15rem 0.2rem;
+}
+
+.admin-copy-secret-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .admin-case-detail-text {
   white-space: pre-wrap;
   word-break: break-word;

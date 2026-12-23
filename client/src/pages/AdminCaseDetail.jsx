@@ -10,6 +10,7 @@ import ShareCaseButton from '../components/ShareCaseButton.jsx';
 import FutureRenewalButton from '../components/FutureRenewalButton.jsx';
 import { CaseInterimNotesButton } from '../components/CaseInterimNotes.jsx';
 import HraDetailsModal, { hasHraContent } from '../components/HraDetailsModal.jsx';
+import CopySecretButton from '../components/CopySecretButton.jsx';
 import CreditAgreementSheet from '../components/CreditAgreementSheet';
 import { idDocLabel } from '../data/creditAgreement';
 import { compressImageFile } from '../utils/imageCompression';
@@ -910,7 +911,10 @@ const AdminCaseDetail = () => {
               </div>
               <div className="admin-case-detail-field">
                 <span className="admin-case-detail-label">סיסמה (חשבון תיק)</span>
-                <span className="admin-case-detail-value">{pd.casePassword || '–'}</span>
+                <span className="admin-case-detail-value admin-secret-value">
+                  {pd.casePassword || '–'}
+                  {pd.casePassword ? <CopySecretButton value={pd.casePassword} className="admin-copy-secret-btn" /> : null}
+                </span>
               </div>
             </div>
           )}
@@ -1099,7 +1103,10 @@ const AdminCaseDetail = () => {
                       </div>
                       <div className="admin-case-detail-field">
                         <span className="admin-case-detail-label">סיסמה</span>
-                        <span className="admin-case-detail-value">{login.password || '–'}</span>
+                        <span className="admin-case-detail-value admin-secret-value">
+                          {login.password || '–'}
+                          {login.password ? <CopySecretButton value={login.password} className="admin-copy-secret-btn" /> : null}
+                        </span>
                       </div>
                     </div>
                     {file.url || file.path ? (

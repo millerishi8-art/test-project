@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { compressImageFile, readFileAsDataUrl } from '../utils/imageCompression';
+import CopySecretButton from './CopySecretButton.jsx';
 import './HraDetailsModal.css';
 
 const MAX_HRA_SLOTS = 3;
@@ -226,7 +227,13 @@ export default function HraDetailsModal({ caseId, caseLabel, onClose, onSaved })
                           type={row.show ? 'text' : 'password'}
                           value={row.password}
                           onChange={(e) => updateSlot(row.id, { password: e.target.value })}
+                          onCopy={(e) => {
+                            if (!row.password) return;
+                            e.preventDefault();
+                            e.clipboardData.setData('text/plain', row.password);
+                          }}
                           autoComplete="off"
+                          spellCheck={false}
                           placeholder="סיסמה"
                         />
                         <button
@@ -236,6 +243,7 @@ export default function HraDetailsModal({ caseId, caseLabel, onClose, onSaved })
                         >
                           {row.show ? 'הסתר' : 'הצג'}
                         </button>
+                        <CopySecretButton value={row.password} />
                       </div>
                     </label>
                     <div className="hra-slot-file">
