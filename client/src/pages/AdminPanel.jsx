@@ -116,7 +116,7 @@ function futureRenewalListRank(c) {
 
 function formatRenewalDay(value) {
   const key = renewalDayKey(value);
-  if (!key) return '–';
+  if (!key) return '';
   const [year, month, day] = key.split('-');
   return `${day}.${month}.${year}`;
 }
@@ -279,7 +279,7 @@ const AdminPanel = () => {
     const status = caseItem?.renewalStatus;
     if (status === RENEWAL_IN_6_MONTHS) {
       const day = formatRenewalDay(effectiveCaseRenewalDate(caseItem));
-      return day === '–' ? 'חידוש עתידי' : `חידוש עתידי · ${day}`;
+      return day ? `חידוש עתידי · ${day}` : 'חידוש עתידי';
     }
     const labels = {
       [RENEWAL_NEEDS_NOW]: 'צריך חידוש עכשיו',
@@ -306,7 +306,7 @@ const AdminPanel = () => {
   const handleFutureRenewalSaved = (updated) => {
     applyCaseUpdate(updated);
     const day = formatRenewalDay(updated?.renewalDate);
-    setSuccessMessage(day === '–' ? 'הכייס נכנס לחידוש עתידי.' : `הכייס נכנס לחידוש עתידי. התאריך: ${day}`);
+    setSuccessMessage(day ? `הכייס נכנס לחידוש עתידי. התאריך: ${day}` : 'הכייס נכנס לחידוש עתידי.');
     setTimeout(() => setSuccessMessage(''), 4000);
   };
 
@@ -390,7 +390,7 @@ const AdminPanel = () => {
         `סוג: ${getBenefitTitle(caseItem.benefitType)}`,
         `בעל הקייס: ${caseOwnerLabel(caseItem)}`,
         `סטטוס: ${statusText}`,
-        renewal !== '–' ? `חידוש: ${renewal}` : '',
+        renewal ? `חידוש: ${renewal}` : '',
       ],
       url: `${window.location.origin}/admin/cases/${caseItem.id}`,
     };

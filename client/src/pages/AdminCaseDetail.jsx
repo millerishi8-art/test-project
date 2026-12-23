@@ -1150,7 +1150,7 @@ const AdminCaseDetail = () => {
             </div>
             <div className="admin-case-detail-field">
               <span className="admin-case-detail-label">תאריך חידוש</span>
-              <span className="admin-case-detail-value">{formatDate(effectiveCaseRenewalDate(c))}</span>
+              <span className="admin-case-detail-value">{effectiveCaseRenewalDate(c) ? formatDate(effectiveCaseRenewalDate(c)) : ''}</span>
             </div>
             {c.adminConfirmedCompleted && (
               <div className="admin-case-detail-field">
