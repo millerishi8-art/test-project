@@ -32,7 +32,7 @@ const Confirmation = () => {
 
   const locale = language === 'he' ? 'he-IL' : 'en-US';
   const latestCase = cases.length > 0 ? cases[cases.length - 1] : null;
-  const renewalDate = latestCase
+  const renewalDate = latestCase?.renewalDate
     ? new Date(latestCase.renewalDate).toLocaleDateString(locale)
     : '';
 

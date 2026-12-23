@@ -81,8 +81,11 @@ function getRenewalStatus(c) {
 }
 
 function renewalDayKey(value) {
-  const date = new Date(value || 0);
-  if (Number.isNaN(date.getTime())) return '';
+  if (value == null || value === '') return '';
+  const date = new Date(value);
+  const time = date.getTime();
+  /* 0 הוא 01.01.1970 — תאריך ריק לא אמור להופיע כך */
+  if (!time || Number.isNaN(time)) return '';
   return date.toISOString().slice(0, 10);
 }
 
