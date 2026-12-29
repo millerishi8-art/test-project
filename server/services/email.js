@@ -790,7 +790,7 @@ function renewalDaysLabel(days) {
 }
 
 /**
- * עדכון יומי למנהל: מי צריך חידוש כייס ומתי.
+ * עדכון למנהל: כייסים שהחידוש שלהם בעוד שבוע או פחות.
  */
 export async function sendRenewalDigestEmail(to, { todayIl, items }) {
   const config = getConfig();
@@ -810,7 +810,7 @@ export async function sendRenewalDigestEmail(to, { todayIl, items }) {
   })();
   const list = Array.isArray(items) ? items : [];
   const panelUrl = `${config.APP_BASE_URL.replace(/\/+$/, '')}/admin`;
-  const subject = `עדכון חידושים יומי – ${dateLabel} (${list.length})`;
+  const subject = `חידושים בשבוע הקרוב – ${dateLabel} (${list.length})`;
 
   const groups = ['overdue', 'today', 'week', 'month', 'later']
     .map((key) => ({ key, title: RENEWAL_BUCKET_TITLES[key], rows: list.filter((item) => item.bucket === key) }))
@@ -847,13 +847,14 @@ export async function sendRenewalDigestEmail(to, { todayIl, items }) {
       </table>`;
         })
         .join('')
-    : '<p>אין כרגע כייסים במסלול חידוש.</p>';
+    : '<p>אין כרגע חידושים בשבוע הקרוב.</p>';
 
   const html = `
     <div dir="rtl" style="font-family: Arial, sans-serif; max-width: 720px;">
-      <h2>עדכון חידושים יומי</h2>
+      <h2>חידושים בשבוע הקרוב</h2>
       <p>תאריך העדכון: <strong>${escapeHtml(dateLabel)}</strong></p>
-      <p>סה״כ כייסים במסלול חידוש: <strong>${list.length}</strong></p>
+      <p>מופיעים רק כייסים שהחידוש שלהם בעוד שבוע או פחות.</p>
+      <p>סה״כ כייסים לחידוש: <strong>${list.length}</strong></p>
       ${groupHtml}
       <p style="margin-top:24px;"><a href="${panelUrl}" style="display:inline-block;padding:10px 16px;background:#1e6bb8;color:#fff;text-decoration:none;border-radius:8px;font-weight:700;">לפאנל הניהול</a></p>
       <hr style="border: none; border-top: 1px solid #eee;" />
@@ -862,12 +863,13 @@ export async function sendRenewalDigestEmail(to, { todayIl, items }) {
   `;
 
   const textLines = [
-    `עדכון חידושים יומי – ${dateLabel}`,
-    `סה״כ כייסים במסלול חידוש: ${list.length}`,
+    `חידושים בשבוע הקרוב – ${dateLabel}`,
+    'מופיעים רק כייסים שהחידוש שלהם בעוד שבוע או פחות.',
+    `סה״כ כייסים לחידוש: ${list.length}`,
     '',
   ];
   if (!list.length) {
-    textLines.push('אין כרגע כייסים במסלול חידוש.');
+    textLines.push('אין כרגע חידושים בשבוע הקרוב.');
   } else {
     for (const group of groups) {
       textLines.push(`${group.title} (${group.rows.length})`);

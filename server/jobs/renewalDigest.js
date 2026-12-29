@@ -19,6 +19,8 @@ function formatHeDate(ymd) {
   return `${d}.${m}.${y}`;
 }
 
+const RENEWAL_NOTICE_DAYS = 7;
+
 function bucketForDays(days) {
   if (days < 0) return 'overdue';
   if (days === 0) return 'today';
@@ -27,8 +29,13 @@ function bucketForDays(days) {
   return 'later';
 }
 
+/** מופיע בעדכון רק בשבוע שלפני מועד החידוש, או אם המועד כבר עבר */
+export function isWithinRenewalNoticeWindow(days) {
+  return Number.isFinite(days) && days <= RENEWAL_NOTICE_DAYS;
+}
+
 /**
- * ריצה יומית: מייל למנהל הראשי עם רשימת כייסים שצריכים חידוש ומתי.
+ * ריצה יומית: מייל למנהל הראשי רק על כייסים שהחידוש שלהם בעוד שבוע או פחות.
  */
 export async function runRenewalDigestJob() {
   await connectToDatabase();
@@ -44,6 +51,7 @@ export async function runRenewalDigestJob() {
     if (!ymd) continue;
     const user = usersById.get(String(c.userId || ''));
     const days = daysBetweenYmd(todayIl, ymd);
+    if (!isWithinRenewalNoticeWindow(days)) continue;
     items.push({
       caseId: c.id,
       ownerName: caseOwnerDisplayName(c, user),
@@ -62,6 +70,12 @@ export async function runRenewalDigestJob() {
     if (a.renewalYmd !== b.renewalYmd) return a.renewalYmd < b.renewalYmd ? -1 : 1;
     return a.ownerName.localeCompare(b.ownerName, 'he');
   });
+
+  if (!items.length) {
+    const summary = `[RenewalDigest] ${todayIl} items=0 sent=0`;
+    console.log(summary);
+    return { ok: true, todayIl, count: 0, sent: false, items };
+  }
 
   const adminEmail = getSuperAdminEmail();
   const sent = await sendRenewalDigestEmail(adminEmail, { todayIl, items });
