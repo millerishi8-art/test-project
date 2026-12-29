@@ -5,13 +5,12 @@ alwaysApply: true
 
 # Opening an ACCESS HRA case
 
-Before starting each client's case, ask the user for three addresses and wait for the answers:
+Use these address rules unless the user says otherwise for that case:
 
-- residence address
-- mailing address
-- landlord address
+- If the Miller case has a card shipping address (`address`, labeled כתובת למשלוח הכרטיס בלבד), write that same address in both Residence Address and Mailing Address.
+- Always write the landlord address as: 1080 Bergen St, Brooklyn, NY 11216, P.O. Box 222.
 
-Do not copy those addresses from the Miller form or from an older HRA profile when the user has not given them for this case.
+Do not copy a residence or mailing address from an older HRA profile. If the Miller case has no card shipping address, stop and ask the user.
 
 On the needs questions, answer from these facts unless the user says otherwise:
 
