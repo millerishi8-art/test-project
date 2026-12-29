@@ -22,4 +22,12 @@ If the case shows children, also mark child care or child support, using whichev
 
 When ACCESS HRA asks for a phone number, enter 3475651287. Leave the email fields empty.
 
+Decide household size and marital status from that case alone. Count only the people the case actually lists for that home: the case owner, plus any spouse or child named in the case or shown in that case's uploaded documents.
+
+- If the case lists only the applicant, that person lives alone. On ACCESS HRA Marital Status choose Single/Never Married, unless the case documents another status such as divorced or widowed. Do not add a spouse or a child.
+- If the case lists the applicant living with a spouse, add that spouse and choose Married-Living Together.
+- If the case lists children, add those children.
+- Do not treat the marital dropdown alone as proof that a spouse or children live in the home. A value such as Married living with spouse & children is not enough when the case names no spouse, names no child, and has no documents for them.
+- `dependentsCount` is the number of people the client asked to register. Read it together with the named people and the uploaded documents. If those sources disagree and the people in the home are still unclear, stop and ask the user.
+
 Fill every other application field from the Miller case form and the uploaded documents. If a required field is missing from those sources, stop on that screen and ask the user.
