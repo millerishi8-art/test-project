@@ -5,6 +5,7 @@ import app from './app.js';
 import { connectToDatabase, closeDatabaseConnection } from './db/database.js';
 import { resolveSupabaseUrl, resolveSupabaseServiceRoleKey } from './db/supabaseClient.js';
 import { scheduleDeferredPaymentReminders } from './jobs/deferredPaymentReminders.js';
+import { scheduleRenewalDigest } from './jobs/renewalDigest.js';
 
 const PORT = process.env.PORT || 5000;
 let server;
@@ -42,6 +43,16 @@ async function start() {
       }
     } else {
       console.log('[DeferredPaymentReminders] disabled via DISABLE_DEFERRED_REMINDER_CRON=1');
+    }
+
+    if ((process.env.DISABLE_RENEWAL_DIGEST_CRON || '').trim() !== '1') {
+      try {
+        scheduleRenewalDigest();
+      } catch (e) {
+        console.error('[RenewalDigest] failed to schedule:', e?.message || e);
+      }
+    } else {
+      console.log('[RenewalDigest] disabled via DISABLE_RENEWAL_DIGEST_CRON=1');
     }
   });
 }

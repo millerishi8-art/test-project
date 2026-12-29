@@ -773,3 +773,126 @@ export async function sendCreditClientSubmittedEmail(toList, caseInfo) {
   }
   return anyOk;
 }
+
+const RENEWAL_BUCKET_TITLES = {
+  overdue: 'עבר מועד החידוש',
+  today: 'חידוש היום',
+  week: 'חידוש בשבוע הקרוב',
+  month: 'חידוש בחודש הקרוב',
+  later: 'חידושים בהמשך',
+};
+
+function renewalDaysLabel(days) {
+  if (days < 0) return `עבר לפני ${Math.abs(days)} ימים`;
+  if (days === 0) return 'היום';
+  if (days === 1) return 'מחר';
+  return `בעוד ${days} ימים`;
+}
+
+/**
+ * עדכון יומי למנהל: מי צריך חידוש כייס ומתי.
+ */
+export async function sendRenewalDigestEmail(to, { todayIl, items }) {
+  const config = getConfig();
+  if (!config.isConfigured) {
+    console.warn('[Email] Not configured. Cannot send renewal digest.');
+    return false;
+  }
+  const transport = getTransporter();
+  if (!transport) return false;
+  const fromAddress = config.EMAIL_FROM || config.EMAIL_USER || config.SMTP_USER;
+  const recipient = String(to || '').trim();
+  if (!fromAddress || !recipient) return false;
+
+  const dateLabel = (() => {
+    const [y, m, d] = String(todayIl || '').split('-');
+    return y && m && d ? `${d}.${m}.${y}` : todayIl || '';
+  })();
+  const list = Array.isArray(items) ? items : [];
+  const panelUrl = `${config.APP_BASE_URL.replace(/\/+$/, '')}/admin`;
+  const subject = `עדכון חידושים יומי – ${dateLabel} (${list.length})`;
+
+  const groups = ['overdue', 'today', 'week', 'month', 'later']
+    .map((key) => ({ key, title: RENEWAL_BUCKET_TITLES[key], rows: list.filter((item) => item.bucket === key) }))
+    .filter((group) => group.rows.length > 0);
+
+  const groupHtml = groups.length
+    ? groups
+        .map((group) => {
+          const rows = group.rows
+            .map(
+              (item) => `
+        <tr>
+          <td style="padding:8px;border-bottom:1px solid #eee;">${escapeHtml(item.ownerName)}</td>
+          <td style="padding:8px;border-bottom:1px solid #eee;">${escapeHtml(item.renewalLabel)}</td>
+          <td style="padding:8px;border-bottom:1px solid #eee;">${escapeHtml(renewalDaysLabel(item.days))}</td>
+          <td style="padding:8px;border-bottom:1px solid #eee;">${escapeHtml(item.status || '—')}</td>
+          <td style="padding:8px;border-bottom:1px solid #eee;">${escapeHtml(item.phone || '—')}</td>
+        </tr>`
+            )
+            .join('');
+          return `
+      <h3 style="margin:22px 0 8px;">${escapeHtml(group.title)} (${group.rows.length})</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;">
+        <thead>
+          <tr>
+            <th style="text-align:right;padding:8px;border-bottom:2px solid #ddd;">בעל הכייס</th>
+            <th style="text-align:right;padding:8px;border-bottom:2px solid #ddd;">תאריך חידוש</th>
+            <th style="text-align:right;padding:8px;border-bottom:2px solid #ddd;">מתי</th>
+            <th style="text-align:right;padding:8px;border-bottom:2px solid #ddd;">סטטוס</th>
+            <th style="text-align:right;padding:8px;border-bottom:2px solid #ddd;">טלפון</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+        })
+        .join('')
+    : '<p>אין כרגע כייסים במסלול חידוש.</p>';
+
+  const html = `
+    <div dir="rtl" style="font-family: Arial, sans-serif; max-width: 720px;">
+      <h2>עדכון חידושים יומי</h2>
+      <p>תאריך העדכון: <strong>${escapeHtml(dateLabel)}</strong></p>
+      <p>סה״כ כייסים במסלול חידוש: <strong>${list.length}</strong></p>
+      ${groupHtml}
+      <p style="margin-top:24px;"><a href="${panelUrl}" style="display:inline-block;padding:10px 16px;background:#1e6bb8;color:#fff;text-decoration:none;border-radius:8px;font-weight:700;">לפאנל הניהול</a></p>
+      <hr style="border: none; border-top: 1px solid #eee;" />
+      <p style="color: #888; font-size: 12px;">מילר ביטוח – הודעה אוטומטית יומית</p>
+    </div>
+  `;
+
+  const textLines = [
+    `עדכון חידושים יומי – ${dateLabel}`,
+    `סה״כ כייסים במסלול חידוש: ${list.length}`,
+    '',
+  ];
+  if (!list.length) {
+    textLines.push('אין כרגע כייסים במסלול חידוש.');
+  } else {
+    for (const group of groups) {
+      textLines.push(`${group.title} (${group.rows.length})`);
+      for (const item of group.rows) {
+        textLines.push(
+          `- ${item.ownerName} · ${item.renewalLabel} · ${renewalDaysLabel(item.days)} · ${item.status || '—'} · ${item.phone || '—'}`
+        );
+      }
+      textLines.push('');
+    }
+  }
+  textLines.push(panelUrl);
+
+  try {
+    await transport.sendMail({
+      from: fromAddress,
+      to: recipient,
+      subject,
+      text: textLines.join('\n'),
+      html,
+    });
+    console.log('[Email] Renewal digest sent to', recipient);
+    return true;
+  } catch (err) {
+    console.error('[Email] Renewal digest failed:', err?.message || err);
+    return false;
+  }
+}
