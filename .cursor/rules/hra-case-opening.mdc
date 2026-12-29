@@ -38,6 +38,8 @@ On the Household page, answer No to "Is the household able to prepare meals at h
 
 Leave every School Enrollment Information field empty, unless the user says otherwise for that case.
 
+For a household of one person, the monthly rent entered on ACCESS HRA must not be less than 2000 dollars, unless the user says otherwise for that case. If the Miller case rent is below 2000, enter 2000. If the Miller case rent is 2000 or more, enter the case amount.
+
 Fill every other application field from the Miller case form and the uploaded documents.
 
 When a required answer is not on the Miller case or the uploaded documents, check the three teaching screen recordings first and use the answer shown there. If the recordings do not show that screen or that answer, stop on that screen and ask the user.
