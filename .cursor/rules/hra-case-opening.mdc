@@ -32,4 +32,6 @@ Decide household size and marital status from that case alone. Count only the pe
 
 On the Domestic Violence Referral question, always choose Prefer not to answer, unless the user says otherwise for that case.
 
-Fill every other application field from the Miller case form and the uploaded documents. If a required field is missing from those sources, stop on that screen and ask the user.
+Fill every other application field from the Miller case form and the uploaded documents.
+
+When a required answer is not on the Miller case or the uploaded documents, check the three teaching screen recordings first and use the answer shown there. If the recordings do not show that screen or that answer, stop on that screen and ask the user.
