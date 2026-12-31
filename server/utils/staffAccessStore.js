@@ -41,7 +41,10 @@ export async function ensureStaffAccessLoaded(force = false) {
   if (!force && lastLoadOk && Date.now() - lastLoadAt < CACHE_MS) {
     return { ok: true, ...getStaffAccessOverrides() };
   }
-  if (loadInFlight) return loadInFlight;
+  if (loadInFlight) {
+    const current = await loadInFlight;
+    if (!force) return current;
+  }
   const generation = ++loadGeneration;
   loadInFlight = (async () => {
     try {
@@ -55,8 +58,8 @@ export async function ensureStaffAccessLoaded(force = false) {
       return { ok: true, ...getStaffAccessOverrides() };
     } catch (error) {
       console.error('ensureStaffAccessLoaded error:', error?.message || error);
-      lastLoadOk = false;
-      return { ok: false, ...getStaffAccessOverrides() };
+      if (generation === loadGeneration) lastLoadOk = false;
+      return { ok: generation === loadGeneration ? false : lastLoadOk, ...getStaffAccessOverrides() };
     } finally {
       if (generation === loadGeneration) loadInFlight = null;
     }

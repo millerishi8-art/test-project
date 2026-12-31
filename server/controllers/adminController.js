@@ -1,7 +1,7 @@
 import { readUsers, findUserById, findUserByEmail, updateUserById, deleteUserById } from '../models/User.js';
 import { readCases, findCaseById, findCasesByUserId, updateCase, deleteCase, deleteCasesByIds, isStaffAgreementRecord } from '../models/Case.js';
 import { readPayouts, createPayout } from '../models/Payout.js';
-import { DEFAULT_UNKNOWN, CASE_STATUS, RENEWAL_MONTHS } from '../components/constants.js';
+import { DEFAULT_UNKNOWN, CASE_STATUS, RENEWAL_MONTHS, isUserRoleAdmin } from '../components/constants.js';
 import {
   isAnyAdminPanelEmail,
   isSuperAdminEmail,
@@ -41,7 +41,11 @@ import crypto from 'crypto';
 
 function insuranceDeskDenied(req, res) {
   const email = String(req.user?.email || '').trim().toLowerCase();
-  if (canAccessInsuranceCases(email)) return false;
+  if (isRevokedStaffEmail(email)) {
+    res.status(403).json({ error: 'אין הרשאה לתיקי לקוחות רגילים' });
+    return true;
+  }
+  if (canAccessInsuranceCases(email) || isUserRoleAdmin(req.user?.role)) return false;
   res.status(403).json({ error: 'אין הרשאה לתיקי לקוחות רגילים' });
   return true;
 }
