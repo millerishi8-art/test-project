@@ -20,12 +20,20 @@ import {
 
 async function storedEmailForId(id) {
   const sb = getSupabaseAdmin();
-  const { data, error } = await sb.from('app_users').select('email, data').eq('id', id).maybeSingle();
-  if (error || !data) return '';
-  const columnEmail = String(data.email || '').trim().toLowerCase();
-  if (columnEmail) return columnEmail;
-  const dataEmail = data.data && typeof data.data === 'object' ? data.data.email : '';
-  return String(dataEmail || '').trim().toLowerCase();
+  let lastError = null;
+  for (const columns of ['email, data', 'email', 'data']) {
+    const { data, error } = await sb.from('app_users').select(columns).eq('id', id).maybeSingle();
+    if (error) {
+      lastError = error;
+      continue;
+    }
+    if (!data) return '';
+    const columnEmail = String(data.email || '').trim().toLowerCase();
+    if (columnEmail) return columnEmail;
+    const dataEmail = data.data && typeof data.data === 'object' ? data.data.email : '';
+    return String(dataEmail || '').trim().toLowerCase();
+  }
+  throw lastError || new Error(`לא ניתן לקרוא את המייל של המשתמש ${id}`);
 }
 
 async function exactAccount(email) {
