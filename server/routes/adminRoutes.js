@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import {
   getAllCases,
-  getCreditClients,
   getCaseById,
   downloadCaseFile,
   downloadCaseImagesZip,
@@ -19,6 +18,7 @@ import {
   deleteCaseInterimNote,
   deleteCasePermanent,
   patchUserDeferredPayment,
+  patchUserStaffRole,
   getEmployeePayouts,
   settleEmployeePayout,
   getUnseenAdminNotices,
@@ -42,7 +42,6 @@ router.use(authenticateToken);
 router.use(isAdmin);
 
 router.get('/cases', getAllCases);
-router.get('/credit-clients', getCreditClients);
 router.get('/cases/:id/media', downloadCaseFile);
 router.delete('/cases/:id/media', removeCaseClientImage);
 router.get('/cases/:id/images.zip', downloadCaseImagesZip);
@@ -61,6 +60,7 @@ router.patch('/cases/:id/confirm-completed', confirmCaseCompleted);
 router.patch('/cases/:id/future-renewal', scheduleFutureRenewal);
 router.delete('/cases/:id', deleteCasePermanent);
 router.get('/users', getAllUsers);
+router.patch('/users/:id/staff-role', patchUserStaffRole);
 router.patch('/users/:id/deferred-payment', patchUserDeferredPayment);
 router.get('/payouts', getEmployeePayouts);
 router.post('/payouts/settle', settleEmployeePayout);

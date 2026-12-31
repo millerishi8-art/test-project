@@ -76,11 +76,6 @@ const Navbar = () => {
                     {t.navStaff}
                   </Link>
                 )}
-                {user?.canAccessCreditClients && (
-                  <Link to="/admin/credit-clients" className="navbar-link">
-                    {t.navCreditClients}
-                  </Link>
-                )}
                 {!isAdmin && (
                   <Link to="/case-status" className="navbar-link">
                     {t.navMyCase}
@@ -133,11 +128,6 @@ const Navbar = () => {
               {isAdmin && (
                 <Link to="/admin/staff" className="navbar-drawer-link" onClick={closeMenu}>
                   {t.navStaff}
-                </Link>
-              )}
-              {user?.canAccessCreditClients && (
-                <Link to="/admin/credit-clients" className="navbar-drawer-link" onClick={closeMenu}>
-                  {t.navCreditClients}
                 </Link>
               )}
               {!isAdmin && (

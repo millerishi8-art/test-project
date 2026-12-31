@@ -969,6 +969,37 @@
   white-space: nowrap;
 }
 
+.admin-staff-role-btn {
+  padding: 0.4rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0d47a1;
+  background: #e3f2fd;
+  border: 1px solid #1565c0;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin-staff-role-btn:hover {
+  background: #bbdefb;
+}
+
+.admin-staff-role-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.admin-staff-role-btn-remove {
+  color: #b71c1c;
+  background: #ffebee;
+  border-color: #c62828;
+}
+
+.admin-staff-role-btn-remove:hover {
+  background: #ffcdd2;
+}
+
 .admin-user-cases-toggle-btn:hover {
   background: #d0e8f7;
 }

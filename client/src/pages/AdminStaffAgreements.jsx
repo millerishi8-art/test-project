@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import SignaturePad from '../components/SignaturePad';
-import '../components/CreditAgreementSheet.css';
 import './AdminPanel.css';
 import './AdminStaffAgreements.css';
 
