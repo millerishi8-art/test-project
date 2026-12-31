@@ -9,6 +9,7 @@ import {
   canAccessInsuranceCases,
   getSecondaryAdminEmails,
   accountHasStaffAccess,
+  isRevokedStaffEmail,
   isFormerStaffEmail,
   DEFAULT_SECONDARY_ADMIN_EMAILS,
   getStaffAccessOverrides,
@@ -40,7 +41,7 @@ import crypto from 'crypto';
 
 function insuranceDeskDenied(req, res) {
   const email = String(req.user?.email || '').trim().toLowerCase();
-  if (canAccessInsuranceCases(email) || accountHasStaffAccess(email, req.user?.role)) return false;
+  if (canAccessInsuranceCases(email)) return false;
   res.status(403).json({ error: 'אין הרשאה לתיקי לקוחות רגילים' });
   return true;
 }
@@ -449,7 +450,7 @@ export const getAllUsers = async (req, res) => {
         name: user.name,
         email: user.email,
         phone: user.phone,
-        role: isStaff || isPrimary ? 'admin' : user.role,
+        role: isRevokedStaffEmail(email) ? 'user' : user.role,
         isPrimaryAdmin: isPrimary,
         isStaff,
         createdAt: user.createdAt,
@@ -485,7 +486,10 @@ function uniqueEmailList(list) {
  */
 export const patchUserStaffRole = async (req, res) => {
   try {
-    await ensureStaffAccessLoaded();
+    const loaded = await ensureStaffAccessLoaded(true);
+    if (!loaded?.ok) {
+      return res.status(503).json({ error: 'לא ניתן לטעון את רשימת הצוות כרגע. נסה שוב.' });
+    }
     const actorEmail = String(req.user?.email || '').trim().toLowerCase();
     if (!isSuperAdminEmail(actorEmail)) {
       return res.status(403).json({ error: 'רק המנהל הראשי יכול לשנות הרשאות צוות' });

@@ -618,10 +618,10 @@ const AdminPanel = () => {
                         )}
                       </td>
                       <td data-label="סטטוס">
-                        <span className={`status-badge ${user.isPrimaryAdmin || user.isStaff || (user.role || '').toLowerCase() === 'admin' ? 'admin' : 'user'}`}>
+                        <span className={`status-badge ${user.isPrimaryAdmin || user.isStaff ? 'admin' : 'user'}`}>
                           {user.isPrimaryAdmin
                             ? 'מנהל ראשי'
-                            : user.isStaff || (user.role || '').toLowerCase() === 'admin'
+                            : user.isStaff
                               ? 'עובד'
                               : 'משתמש'}
                         </span>
@@ -629,7 +629,7 @@ const AdminPanel = () => {
                       <td data-label="פעולות">
                         <div className="admin-user-actions-stack">
                           {isPrimaryAdmin && !user.isPrimaryAdmin ? (
-                            user.isStaff || (user.role || '').toLowerCase() === 'admin' ? (
+                            user.isStaff ? (
                               <button
                                 type="button"
                                 className="admin-staff-role-btn admin-staff-role-btn-remove"
@@ -649,7 +649,7 @@ const AdminPanel = () => {
                               </button>
                             )
                           ) : null}
-                          {!(user.isStaff || user.isPrimaryAdmin || (user.role || '').toLowerCase() === 'admin') &&
+                          {!(user.isStaff || user.isPrimaryAdmin) &&
                           userInsuranceCases.length > 0 ? (
                             <button
                               type="button"
@@ -664,7 +664,7 @@ const AdminPanel = () => {
                             </button>
                           ) : null}
                           {!isPrimaryAdmin &&
-                          !(user.isStaff || user.isPrimaryAdmin || (user.role || '').toLowerCase() === 'admin') &&
+                          !(user.isStaff || user.isPrimaryAdmin) &&
                           userInsuranceCases.length === 0 ? (
                             <span className="admin-actions-empty">—</span>
                           ) : null}
@@ -672,7 +672,7 @@ const AdminPanel = () => {
                       </td>
                     </tr>
                     {casesPanelUserId === user.id &&
-                    !(user.isStaff || user.isPrimaryAdmin || (user.role || '').toLowerCase() === 'admin') &&
+                    !(user.isStaff || user.isPrimaryAdmin) &&
                     userInsuranceCases.length > 0 ? (
                       <tr className="admin-user-cases-expand-row">
                         <td colSpan={8}>

@@ -14,6 +14,8 @@ import {
 const CACHE_MS = 10_000;
 let lastLoadAt = 0;
 let loadInFlight = null;
+let loadGeneration = 0;
+let lastLoadOk = false;
 
 function normalizeEmail(email) {
   return String(email || '')
@@ -36,20 +38,28 @@ async function findPrimaryAdminUser() {
 }
 
 export async function ensureStaffAccessLoaded(force = false) {
-  if (!force && Date.now() - lastLoadAt < CACHE_MS) return getStaffAccessOverrides();
+  if (!force && lastLoadOk && Date.now() - lastLoadAt < CACHE_MS) {
+    return { ok: true, ...getStaffAccessOverrides() };
+  }
   if (loadInFlight) return loadInFlight;
+  const generation = ++loadGeneration;
   loadInFlight = (async () => {
     try {
       const primary = await findPrimaryAdminUser();
+      if (generation !== loadGeneration) {
+        return { ok: lastLoadOk, ...getStaffAccessOverrides() };
+      }
       applyStaffAccessOverrides(primary?.staffAccessOverrides || {});
       lastLoadAt = Date.now();
+      lastLoadOk = true;
+      return { ok: true, ...getStaffAccessOverrides() };
     } catch (error) {
       console.error('ensureStaffAccessLoaded error:', error?.message || error);
-      applyStaffAccessOverrides({});
+      lastLoadOk = false;
+      return { ok: false, ...getStaffAccessOverrides() };
     } finally {
-      loadInFlight = null;
+      if (generation === loadGeneration) loadInFlight = null;
     }
-    return getStaffAccessOverrides();
   })();
   return loadInFlight;
 }
@@ -66,9 +76,12 @@ export async function saveStaffAccessOverrides(next) {
     revokedEmails: uniqueEmails(next?.revokedEmails).filter((email) => !isSuperAdminEmail(email)),
     restoredEmails: uniqueEmails(next?.restoredEmails).filter((email) => !isSuperAdminEmail(email)),
   };
+  loadGeneration += 1;
+  loadInFlight = null;
   await mergeUserExtraData(primary.id, { staffAccessOverrides: cleaned });
   applyStaffAccessOverrides(cleaned);
   lastLoadAt = Date.now();
+  lastLoadOk = true;
   return cleaned;
 }
 
