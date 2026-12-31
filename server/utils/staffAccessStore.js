@@ -2,13 +2,14 @@
  * טוען ושומר את רשימות הצוות מהפאנל (על חשבון המנהל הראשי).
  * בלי הטעינה הזו נשארות ברירות המחדל והסרת העובדים לשעבר שבקוד.
  */
-import { readUsers, findUserByEmail, mergeUserExtraData } from '../models/User.js';
+import { readUsers, findUserByEmail, findUserById, mergeUserExtraData } from '../models/User.js';
 import {
   applyStaffAccessOverrides,
   getStaffAccessOverrides,
   getSuperAdminEmail,
   getSuperAdminEmailAliases,
   isSuperAdminEmail,
+  REVOKED_ADMIN_ALIAS_EMAILS,
 } from './adminEmails.js';
 
 const CACHE_MS = 10_000;
@@ -27,14 +28,41 @@ function uniqueEmails(list) {
   return [...new Set((Array.isArray(list) ? list : []).map(normalizeEmail).filter(Boolean))];
 }
 
+async function userWithStoredEmail(email) {
+  const found = await findUserByEmail(email);
+  if (!found?.id) return null;
+  const fresh = await findUserById(found.id);
+  const stored = normalizeEmail(fresh?.email);
+  if (!fresh?.id || stored !== normalizeEmail(email)) return null;
+  return fresh;
+}
+
 async function findPrimaryAdminUser() {
   const aliases = getSuperAdminEmailAliases();
   for (const email of aliases) {
-    const user = await findUserByEmail(email);
-    if (user?.id) return user;
+    const user = await userWithStoredEmail(email);
+    if (user?.id && isSuperAdminEmail(user.email)) return user;
   }
   const users = await readUsers();
   return users.find((user) => isSuperAdminEmail(user?.email)) || null;
+}
+
+function hasStaffOverrides(value) {
+  return Boolean(
+    value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      (Array.isArray(value.extraEmails) || Array.isArray(value.revokedEmails) || Array.isArray(value.restoredEmails))
+  );
+}
+
+/** רשימות צוות שנשמרו בעבר על הכתיב השגוי, בלי לתת לחשבון הזה הרשאת מנהל */
+async function overridesFromRevokedAlias() {
+  for (const email of REVOKED_ADMIN_ALIAS_EMAILS) {
+    const user = await userWithStoredEmail(email);
+    if (hasStaffOverrides(user?.staffAccessOverrides)) return user.staffAccessOverrides;
+  }
+  return null;
 }
 
 export async function ensureStaffAccessLoaded(force = false) {
@@ -52,7 +80,10 @@ export async function ensureStaffAccessLoaded(force = false) {
       if (generation !== loadGeneration) {
         return { ok: lastLoadOk, ...getStaffAccessOverrides() };
       }
-      applyStaffAccessOverrides(primary?.staffAccessOverrides || {});
+      const stored = hasStaffOverrides(primary?.staffAccessOverrides)
+        ? primary.staffAccessOverrides
+        : (await overridesFromRevokedAlias()) || primary?.staffAccessOverrides || {};
+      applyStaffAccessOverrides(stored);
       lastLoadAt = Date.now();
       lastLoadOk = true;
       return { ok: true, ...getStaffAccessOverrides() };

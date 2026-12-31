@@ -11,6 +11,7 @@ import {
   accountHasStaffAccess,
   isRevokedStaffEmail,
   isFormerStaffEmail,
+  isRevokedAdminAliasEmail,
   DEFAULT_SECONDARY_ADMIN_EMAILS,
   getStaffAccessOverrides,
 } from '../utils/adminEmails.js';
@@ -510,6 +511,9 @@ export const patchUserStaffRole = async (req, res) => {
     }
     if (isSuperAdminEmail(email)) {
       return res.status(400).json({ error: 'אי אפשר לשנות את הרשאות המנהל הראשי' });
+    }
+    if (makeStaff && isRevokedAdminAliasEmail(email)) {
+      return res.status(400).json({ error: 'אי אפשר להחזיר את המייל הזה לצוות' });
     }
 
     const overrides = getStaffAccessOverrides();

@@ -14,12 +14,13 @@ SET
     WHEN data IS NULL THEN data
     ELSE (data - 'staffAgreement') || jsonb_build_object('role', 'user')
   END
-WHERE lower(trim(COALESCE(email, data ->> 'email', ''))) IN (
+WHERE lower(trim(COALESCE(NULLIF(email, ''), data ->> 'email', ''))) IN (
   'yudigruenberg@gmail.com',
   'lapidwoldenberg@gmail.com',
   'chanakapwork@gmail.com',
   'millerbituach@gmail.com'
-);
+)
+AND lower(trim(COALESCE(email, data ->> 'email', ''))) <> 'millerbitoach@gmail.com';
 
 -- 2) מחיקת הסכמי העבודה שלהם בלבד (הסכמים של עובדים שנשארו לא נוגעים)
 DELETE FROM public.app_staff_agreements

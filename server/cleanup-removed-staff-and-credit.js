@@ -11,6 +11,16 @@ import './loadEnv.js';
 import { connectToDatabase } from './db/database.js';
 import { getSupabaseAdmin } from './db/supabaseClient.js';
 import { findUserByEmail, updateUserById, mergeUserExtraData, findUserById } from './models/User.js';
+
+async function exactAccount(email) {
+  const found = await findUserByEmail(email);
+  if (!found?.id) return null;
+  const fresh = await findUserById(found.id);
+  const stored = String(fresh?.email || '').trim().toLowerCase();
+  if (!fresh?.id || stored !== email) return null;
+  if (isSuperAdminEmail(stored)) return null;
+  return fresh;
+}
 import {
   FORMER_STAFF_EMAILS,
   DEMOTED_ACCOUNT_EMAILS,
@@ -66,10 +76,10 @@ async function run() {
 
   const formerUsers = [];
   for (const email of DEMOTED_ACCOUNT_EMAILS) {
-    const user = await findUserByEmail(email);
+    const user = await exactAccount(email);
     formerUsers.push({ email, user });
     if (!user) {
-      console.log(`- חשבון לא נמצא: ${email} (אין מה להוריד במסד; הקוד כבר חוסם את המייל)`);
+      console.log(`- חשבון לא נמצא בהתאמה מדויקת: ${email} (אין מה להוריד במסד; הקוד כבר חוסם את המייל)`);
       continue;
     }
     console.log(
