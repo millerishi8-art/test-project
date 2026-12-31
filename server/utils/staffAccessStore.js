@@ -3,6 +3,7 @@
  * בלי הטעינה הזו נשארות ברירות המחדל והסרת העובדים לשעבר שבקוד.
  */
 import { readUsers, findUserByEmail, findUserById, mergeUserExtraData } from '../models/User.js';
+import { getSupabaseAdmin } from '../db/supabaseClient.js';
 import {
   applyStaffAccessOverrides,
   getStaffAccessOverrides,
@@ -28,13 +29,23 @@ function uniqueEmails(list) {
   return [...new Set((Array.isArray(list) ? list : []).map(normalizeEmail).filter(Boolean))];
 }
 
+async function storedEmailForId(id) {
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb.from('app_users').select('email, data').eq('id', id).maybeSingle();
+  if (error || !data) return '';
+  const columnEmail = normalizeEmail(data.email);
+  if (columnEmail) return columnEmail;
+  const dataEmail = data.data && typeof data.data === 'object' ? data.data.email : '';
+  return normalizeEmail(dataEmail);
+}
+
 async function userWithStoredEmail(email) {
   const found = await findUserByEmail(email);
   if (!found?.id) return null;
   const fresh = await findUserById(found.id);
-  const stored = normalizeEmail(fresh?.email);
+  const stored = await storedEmailForId(found.id);
   if (!fresh?.id || stored !== normalizeEmail(email)) return null;
-  return fresh;
+  return { ...fresh, email: stored };
 }
 
 async function findPrimaryAdminUser() {
@@ -44,7 +55,12 @@ async function findPrimaryAdminUser() {
     if (user?.id && isSuperAdminEmail(user.email)) return user;
   }
   const users = await readUsers();
-  return users.find((user) => isSuperAdminEmail(user?.email)) || null;
+  for (const user of users) {
+    if (!user?.id) continue;
+    const stored = normalizeEmail(user.email) || (await storedEmailForId(user.id));
+    if (isSuperAdminEmail(stored)) return { ...user, email: stored };
+  }
+  return null;
 }
 
 function hasStaffOverrides(value) {

@@ -11,22 +11,32 @@ import './loadEnv.js';
 import { connectToDatabase } from './db/database.js';
 import { getSupabaseAdmin } from './db/supabaseClient.js';
 import { findUserByEmail, updateUserById, mergeUserExtraData, findUserById } from './models/User.js';
-
-async function exactAccount(email) {
-  const found = await findUserByEmail(email);
-  if (!found?.id) return null;
-  const fresh = await findUserById(found.id);
-  const stored = String(fresh?.email || '').trim().toLowerCase();
-  if (!fresh?.id || stored !== email) return null;
-  if (isSuperAdminEmail(stored)) return null;
-  return fresh;
-}
 import {
   FORMER_STAFF_EMAILS,
   DEMOTED_ACCOUNT_EMAILS,
   isSuperAdminEmail,
   getSuperAdminEmailAliases,
 } from './utils/adminEmails.js';
+
+async function storedEmailForId(id) {
+  const sb = getSupabaseAdmin();
+  const { data, error } = await sb.from('app_users').select('email, data').eq('id', id).maybeSingle();
+  if (error || !data) return '';
+  const columnEmail = String(data.email || '').trim().toLowerCase();
+  if (columnEmail) return columnEmail;
+  const dataEmail = data.data && typeof data.data === 'object' ? data.data.email : '';
+  return String(dataEmail || '').trim().toLowerCase();
+}
+
+async function exactAccount(email) {
+  const found = await findUserByEmail(email);
+  if (!found?.id) return null;
+  const fresh = await findUserById(found.id);
+  const stored = await storedEmailForId(found.id);
+  if (!fresh?.id || stored !== email) return null;
+  if (isSuperAdminEmail(stored)) return null;
+  return { ...fresh, email: stored };
+}
 import { ROLES, isUserRoleAdmin } from './components/constants.js';
 import { deleteFromSupabase } from './services/supabaseStorage.js';
 import { storagePathOf } from './utils/caseMediaUrls.js';
