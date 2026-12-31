@@ -100,14 +100,14 @@ export default function SignaturePad({ ariaLabel, clearLabel, onChange }) {
     <div>
       <canvas
         ref={canvasRef}
-        className="credit-ink"
+        className="signature-ink"
         aria-label={ariaLabel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={stop}
         onPointerCancel={stop}
       />
-      <button type="button" className="credit-wipe credit-skip" onClick={clear}>
+      <button type="button" className="signature-wipe" onClick={clear}>
         {clearLabel}
       </button>
     </div>

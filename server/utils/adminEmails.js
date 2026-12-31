@@ -1,9 +1,10 @@
 /**
- * מנהל ראשי (סופר־אדמין) + מנהלי משנה.
+ * מנהל ראשי (סופר־אדמין) + מנהלי משנה / עובדים.
  *
  * מנהל ראשי: SUPER_ADMIN_EMAIL / ADMIN_EMAIL / ברירת מחדל.
- * מנהלי משנה: ברירת מחדל בקוד + SECONDARY_ADMIN_EMAILS (מופרד בפסיקים) — האיחוד, לא דריסה.
- * מנהל משנה: אותן הרשאות בפאנל למעט מחיקת תיקים (ותיקי יתום בשרת) — רק הראשי.
+ * מנהלי משנה: ברירת מחדל בקוד + SECONDARY_ADMIN_EMAILS + מיילים שנוספו מהפאנל.
+ * מיילים שהוסרו מהצוות (קבוע בקוד או מהפאנל) לא מקבלים גישת מנהל/עובד,
+ * גם אם הם עדיין מופיעים ב-env או עם role=admin במסד.
  */
 
 /** מייל מנהל־העל הקנוני */
@@ -15,21 +16,52 @@ export const DEFAULT_PRIMARY_ADMIN_EMAIL = 'millerbitoach@gmail.com';
  */
 export const SUPER_ADMIN_EMAIL_ALIASES = ['millerbituach@gmail.com'];
 
-/** מנהלי משנה הקבועים בקוד — תמיד מורשים, גם אם SECONDARY_ADMIN_EMAILS מוגדר ב-.env */
+/**
+ * עובדים לשעבר — בלי גישת מנהל או עובד.
+ * החשבונות עצמם נשארים כלקוחות רגילים.
+ */
+export const FORMER_STAFF_EMAILS = [
+  'yudigruenberg@gmail.com',
+  'lapidwoldenberg@gmail.com',
+  'chanakapwork@gmail.com',
+];
+
+/** מנהלי משנה הקבועים בקוד — תמיד מורשים, אלא אם הוסרו מהצוות */
 export const DEFAULT_SECONDARY_ADMIN_EMAILS = [
   'abergelyuda7@gmail.com',
-  'lapidwoldenberg@gmail.com',
   'lioranwork770@gmail.com',
   'michalhezi2@gmail.com',
-  'yudigruenberg@gmail.com',
-  'chanakapwork@gmail.com',
   'devora5785@gmail.com',
 ];
+
+let extraSecondaryEmails = [];
+let extraRevokedEmails = [];
+let restoredStaffEmails = [];
 
 function normalizeEmail(email) {
   return String(email == null ? '' : email)
     .trim()
     .toLowerCase();
+}
+
+function uniqueEmails(list) {
+  return [...new Set((list || []).map(normalizeEmail).filter(Boolean))];
+}
+
+/** עדכון רשימות הצוות שנשמרו בפאנל (על חשבון המנהל הראשי) */
+export function applyStaffAccessOverrides(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  extraSecondaryEmails = uniqueEmails(src.extraEmails);
+  extraRevokedEmails = uniqueEmails(src.revokedEmails);
+  restoredStaffEmails = uniqueEmails(src.restoredEmails);
+}
+
+export function getStaffAccessOverrides() {
+  return {
+    extraEmails: [...extraSecondaryEmails],
+    revokedEmails: [...extraRevokedEmails],
+    restoredEmails: [...restoredStaffEmails],
+  };
 }
 
 /** מייל מנהל־העל הקנוני — מקור אמת לפעולות רגישות (מחיקת תיקים וכו') */
@@ -54,7 +86,20 @@ export function isSuperAdminEmail(email) {
   return getSuperAdminEmailAliases().includes(e);
 }
 
-/** רשימת מיילים של מנהלי משנה (בלי המנהל הראשי) */
+export function isFormerStaffEmail(email) {
+  return FORMER_STAFF_EMAILS.includes(normalizeEmail(email));
+}
+
+/** הוסר מהצוות: עובד לשעבר שלא הוחזר, או מייל שהמנהל הראשי הסיר */
+export function isRevokedStaffEmail(email) {
+  const e = normalizeEmail(email);
+  if (!e || isSuperAdminEmail(e)) return false;
+  if (restoredStaffEmails.includes(e)) return false;
+  if (FORMER_STAFF_EMAILS.includes(e)) return true;
+  return extraRevokedEmails.includes(e);
+}
+
+/** רשימת מיילים של מנהלי משנה (בלי המנהל הראשי ובלי מי שהוסר) */
 export function getSecondaryAdminEmails() {
   const fromDefaults = DEFAULT_SECONDARY_ADMIN_EMAILS.map(normalizeEmail).filter(Boolean);
   const raw = process.env.SECONDARY_ADMIN_EMAILS;
@@ -65,53 +110,35 @@ export function getSecondaryAdminEmails() {
           .map((s) => normalizeEmail(s))
           .filter(Boolean)
       : [];
-  return [...new Set([...fromDefaults, ...fromEnv])];
+  return uniqueEmails([...fromDefaults, ...fromEnv, ...extraSecondaryEmails]).filter(
+    (email) => !isSuperAdminEmail(email) && !isRevokedStaffEmail(email)
+  );
 }
 
 export function isSecondaryAdminEmail(email) {
   const e = normalizeEmail(email);
-  if (!e || isSuperAdminEmail(e)) return false;
+  if (!e || isSuperAdminEmail(e) || isRevokedStaffEmail(e)) return false;
   return getSecondaryAdminEmails().includes(e);
-}
-
-/** גישה ללקוחות אשראי: רק מנהל ראשי ויוד גרונברג */
-const CREDIT_DESK_EMAILS = ['yudigruenberg@gmail.com'];
-
-export function isCreditDeskEmail(email) {
-  const e = normalizeEmail(email);
-  if (!e) return false;
-  if (isSuperAdminEmail(e)) return true;
-  return CREDIT_DESK_EMAILS.includes(e);
-}
-
-/** יוד גרונברג נכנס רק ללקוחות אשראי, בלי תיקי הלקוחות הרגילים */
-export function isCreditOnlyStaffEmail(email) {
-  return CREDIT_DESK_EMAILS.includes(normalizeEmail(email));
 }
 
 /**
  * עריכת מלל והוספת אדם בתיק שכבר נשלח.
- * רק מנהל ראשי. יוד גרונברג חסום גם אם המייל שלו יסומן כמנהל ראשי.
+ * רק מנהל ראשי.
  */
 export function canEditSubmittedFormText(email) {
-  if (isCreditOnlyStaffEmail(email)) return false;
   return isSuperAdminEmail(email);
 }
 
-/** מיילים שמקבלים הודעה רק על הגשת בקשת לקוח אשראי */
-export function getCreditDeskNotificationEmails() {
-  return [...CREDIT_DESK_EMAILS];
-}
-
-/** תיקי לקוחות רגילים: מנהל ראשי וכל העובדים, מלבד יוד */
+/** תיקי לקוחות רגילים: מנהל ראשי וכל עובד פעיל */
 export function canAccessInsuranceCases(email) {
+  if (isRevokedStaffEmail(email)) return false;
   if (isSuperAdminEmail(email)) return true;
-  if (!isSecondaryAdminEmail(email)) return false;
-  return !isCreditOnlyStaffEmail(email);
+  return isSecondaryAdminEmail(email);
 }
 
 /** גישה לפאנל /api/admin — מנהל ראשי או משנה */
 export function isAnyAdminPanelEmail(email) {
+  if (isRevokedStaffEmail(email)) return false;
   return isSuperAdminEmail(email) || isSecondaryAdminEmail(email);
 }
 
@@ -126,4 +153,16 @@ export function getAllowedAdminEmails() {
 /** מורשה בפאנל ניהול */
 export function isAllowedAdminEmail(email) {
   return isAnyAdminPanelEmail(email);
+}
+
+/**
+ * האם החשבון נחשב צוות לפי מייל או role.
+ * מייל שהוסר מהצוות לעולם לא נחשב מנהל, גם עם role=admin.
+ */
+export function accountHasStaffAccess(email, role) {
+  if (isRevokedStaffEmail(email)) return false;
+  if (isAnyAdminPanelEmail(email)) return true;
+  return String(role || '')
+    .trim()
+    .toLowerCase() === 'admin';
 }

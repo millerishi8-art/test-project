@@ -5,12 +5,15 @@ import { DEFAULT_UNKNOWN, CASE_STATUS, RENEWAL_MONTHS } from '../components/cons
 import {
   isAnyAdminPanelEmail,
   isSuperAdminEmail,
-  isCreditDeskEmail,
-  isCreditOnlyStaffEmail,
   canEditSubmittedFormText,
   canAccessInsuranceCases,
   getSecondaryAdminEmails,
+  accountHasStaffAccess,
+  isFormerStaffEmail,
+  DEFAULT_SECONDARY_ADMIN_EMAILS,
+  getStaffAccessOverrides,
 } from '../utils/adminEmails.js';
+import { ensureStaffAccessLoaded, saveStaffAccessOverrides } from '../utils/staffAccessStore.js';
 import {
   sendDeferredPaymentApprovedToClient,
   sendDeferredPaymentRequestApprovedAwaitingDate,
@@ -37,21 +40,17 @@ import crypto from 'crypto';
 
 function insuranceDeskDenied(req, res) {
   const email = String(req.user?.email || '').trim().toLowerCase();
-  if (canAccessInsuranceCases(email)) return false;
+  if (canAccessInsuranceCases(email) || accountHasStaffAccess(email, req.user?.role)) return false;
   res.status(403).json({ error: 'אין הרשאה לתיקי לקוחות רגילים' });
   return true;
 }
 
 function caseDeskDenied(req, res, caseData) {
-  const email = String(req.user?.email || '').trim().toLowerCase();
   if (isCreditAgreementCase(caseData)) {
-    if (isCreditDeskEmail(email)) return false;
-    res.status(403).json({ error: 'אין הרשאה ללקוחות אשראי' });
+    res.status(404).json({ error: 'תיק לא נמצא' });
     return true;
   }
-  if (canAccessInsuranceCases(email)) return false;
-  res.status(403).json({ error: 'אין הרשאה לתיקי לקוחות רגילים' });
-  return true;
+  return insuranceDeskDenied(req, res);
 }
 
 /**
@@ -359,9 +358,8 @@ export const getAllCases = async (req, res) => {
       cases = await readCases();
     }
 
-    const actorSeesCredit = isCreditDeskEmail(actorEmail);
     const usersById = new Map(users.map((user) => [user.id, user]));
-    const visibleCases = actorSeesCredit ? cases : cases.filter((c) => !isCreditAgreementCase(c));
+    const visibleCases = cases.filter((c) => !isCreditAgreementCase(c));
     const enrichedCases = visibleCases.map((c) => {
       const user = usersById.get(c.userId);
       return {
@@ -430,56 +428,30 @@ function casesGroupedByUserId(cases) {
   return grouped;
 }
 
-/** לקוחות שנרשמו רק דרך קוביית מסגרת האשראי, עם מסמך חתום ותמונות. */
-export const getCreditClients = async (req, res) => {
-  try {
-    const actorEmail = (req.user?.email || '').trim().toLowerCase();
-    if (!isCreditDeskEmail(actorEmail)) {
-      return res.status(403).json({ error: 'אין הרשאה ללקוחות אשראי' });
-    }
-    const [cases, users] = await Promise.all([readCases(), readUsers()]);
-    const usersById = new Map(users.map((user) => [user.id, user]));
-    const creditCases = cases.filter(isCreditAgreementCase);
-    const enriched = await Promise.all(
-      creditCases.map(async (c) => {
-        const user = usersById.get(c.userId);
-        const signed = await withSignedCaseMediaForAdmin(c);
-        return {
-          ...signed,
-          userName: user?.name ?? DEFAULT_UNKNOWN,
-          userEmail: user?.email ?? DEFAULT_UNKNOWN,
-          userPhone: user?.phone ?? DEFAULT_UNKNOWN,
-        };
-      })
-    );
-    enriched.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-    res.json(enriched);
-  } catch (error) {
-    console.error('getCreditClients error:', error);
-    res.status(500).json({ error: 'שגיאה בשליפת לקוחות האשראי' });
-  }
-};
-
 /**
  * קבלת כל המשתמשים (עם מספר תיקים ותיקיהם) – נתונים מ-models
  */
 export const getAllUsers = async (req, res) => {
   try {
+    await ensureStaffAccessLoaded();
     if (insuranceDeskDenied(req, res)) return;
-    const actorEmail = String(req.user?.email || '').trim().toLowerCase();
-    const actorSeesCredit = isCreditDeskEmail(actorEmail);
     const [users, cases] = await Promise.all([readUsers(), readCases()]);
     const casesByUser = casesGroupedByUserId(
-      (actorSeesCredit ? cases : cases.filter((c) => !isCreditAgreementCase(c))).map(toCaseListItem)
+      cases.filter((c) => !isCreditAgreementCase(c)).map(toCaseListItem)
     );
     const enrichedUsers = users.map((user) => {
       const userCases = casesByUser.get(String(user.id)) || [];
+      const email = String(user.email || '').trim().toLowerCase();
+      const isPrimary = isSuperAdminEmail(email);
+      const isStaff = !isPrimary && accountHasStaffAccess(email, user.role);
       return {
         id: user.id,
         name: user.name,
         email: user.email,
         phone: user.phone,
-        role: user.role,
+        role: isStaff || isPrimary ? 'admin' : user.role,
+        isPrimaryAdmin: isPrimary,
+        isStaff,
         createdAt: user.createdAt,
         casesCount: userCases.length,
         cases: userCases,
@@ -499,6 +471,74 @@ export const getAllUsers = async (req, res) => {
     res.json(enrichedUsers);
   } catch (error) {
     res.status(500).json({ error: 'שגיאה בשליפת המשתמשים' });
+  }
+};
+
+function uniqueEmailList(list) {
+  return [...new Set((Array.isArray(list) ? list : []).map((email) => String(email || '').trim().toLowerCase()).filter(Boolean))];
+}
+
+/**
+ * מנהל ראשי משנה תפקיד: עובד / משתמש רגיל, או מסיר מהצוות.
+ * PATCH /admin/users/:id/staff-role  Body: { staff: true|false }
+ * לא מוחק את החשבון ולא מוחק תיקים.
+ */
+export const patchUserStaffRole = async (req, res) => {
+  try {
+    await ensureStaffAccessLoaded();
+    const actorEmail = String(req.user?.email || '').trim().toLowerCase();
+    if (!isSuperAdminEmail(actorEmail)) {
+      return res.status(403).json({ error: 'רק המנהל הראשי יכול לשנות הרשאות צוות' });
+    }
+    const { id } = req.params;
+    const makeStaff = req.body?.staff === true;
+    const user = await findUserById(id);
+    if (!user) {
+      return res.status(404).json({ error: 'משתמש לא נמצא' });
+    }
+    const email = String(user.email || '').trim().toLowerCase();
+    if (!email) {
+      return res.status(400).json({ error: 'למשתמש אין אימייל' });
+    }
+    if (isSuperAdminEmail(email)) {
+      return res.status(400).json({ error: 'אי אפשר לשנות את הרשאות המנהל הראשי' });
+    }
+
+    const overrides = getStaffAccessOverrides();
+    let extraEmails = uniqueEmailList(overrides.extraEmails);
+    let revokedEmails = uniqueEmailList(overrides.revokedEmails);
+    let restoredEmails = uniqueEmailList(overrides.restoredEmails);
+    const defaults = DEFAULT_SECONDARY_ADMIN_EMAILS.map((item) => String(item).trim().toLowerCase());
+
+    if (makeStaff) {
+      revokedEmails = revokedEmails.filter((item) => item !== email);
+      if (isFormerStaffEmail(email) && !restoredEmails.includes(email)) restoredEmails.push(email);
+      if (!defaults.includes(email) && !extraEmails.includes(email)) extraEmails.push(email);
+      await saveStaffAccessOverrides({ extraEmails, revokedEmails, restoredEmails });
+      const updated = await updateUserById(id, { role: 'admin' });
+      if (!updated) return res.status(500).json({ error: 'עדכון ההרשאה נכשל' });
+      return res.json({
+        ok: true,
+        user: { id, email, role: 'admin', isStaff: true, isPrimaryAdmin: false },
+      });
+    }
+
+    extraEmails = extraEmails.filter((item) => item !== email);
+    restoredEmails = restoredEmails.filter((item) => item !== email);
+    if (!revokedEmails.includes(email)) revokedEmails.push(email);
+    await saveStaffAccessOverrides({ extraEmails, revokedEmails, restoredEmails });
+    const updated = await updateUserById(id, { role: 'user' });
+    if (!updated) return res.status(500).json({ error: 'עדכון ההרשאה נכשל' });
+    return res.json({
+      ok: true,
+      user: { id, email, role: 'user', isStaff: false, isPrimaryAdmin: false },
+    });
+  } catch (error) {
+    console.error('patchUserStaffRole error:', error);
+    if (error?.code === 'NO_PRIMARY') {
+      return res.status(503).json({ error: 'לא נמצא חשבון המנהל הראשי לשמירת ההרשאות' });
+    }
+    return res.status(500).json({ error: 'שגיאה בעדכון הרשאות הצוות' });
   }
 };
 
@@ -1189,7 +1229,6 @@ function syncMemberImagesOntoCase(caseData, members) {
 
 /**
  * רק המנהל הראשי מתקן מלל או מוסיף אדם בטופס שכבר נשלח.
- * יוד גרונברג לא מקבל את הגישה הזו.
  */
 export const updateCaseFormText = async (req, res) => {
   try {
@@ -1404,13 +1443,12 @@ const LEGACY_STAGE_LABELS = {
 const FORMS_OWNER_EMAIL = 'lioranwork770@gmail.com';
 /** דבורה – החייגנית. מקבלת מייל בלחיצה על «הגשת טפסים». */
 const DIALER_EMAIL = 'devora5785@gmail.com';
-/** יהודה אברגל ומנהלת השיחות – מקבלים מייל בלחיצה על «נעשה ראיון». */
-const INTERVIEW_OWNER_EMAILS = ['abergelyuda7@gmail.com', 'chanakapwork@gmail.com'];
+/** יהודה אברגל – מקבל מייל בלחיצה על «נעשה ראיון». */
+const INTERVIEW_OWNER_EMAILS = ['abergelyuda7@gmail.com'];
 
 /** טלפונים ישראליים של העובדים להתראות SMS (ניתן לדרוס ב-STAFF_PHONE_OVERRIDES) */
 const DEFAULT_STAFF_PHONES = {
   'abergelyuda7@gmail.com': '0515770516', // יהודה אברגל
-  'lapidwoldenberg@gmail.com': '0545882718', // לפיד וולדנברג
 };
 
 /**
@@ -1478,7 +1516,7 @@ function getStaffPhoneOverrides() {
 function staffRecipientsForStage(stageNum) {
   if (stageNum === 1) return [FORMS_OWNER_EMAIL];
   if (stageNum === 3) return INTERVIEW_OWNER_EMAILS;
-  return getSecondaryAdminEmails().filter((email) => !isCreditOnlyStaffEmail(email));
+  return getSecondaryAdminEmails();
 }
 
 function staffActionNoteFor(stageNum, email) {
@@ -1877,21 +1915,20 @@ export const settleEmployeePayout = async (req, res) => {
 };
 
 /**
- * מחיקת תיק. תיק ביטוח — רק המנהל הראשי.
- * לקוח אשראי — המנהל הראשי או יוד גרונברג.
+ * מחיקת תיק. רק המנהל הראשי.
  */
 export const deleteCasePermanent = async (req, res) => {
   try {
     const actorEmail = (req.user?.email || '').trim().toLowerCase();
     const { id } = req.params;
     const existing = await findCaseById(id);
-    const creditCase = isCreditAgreementCase(existing);
-    const allowed = isSuperAdminEmail(actorEmail) || (creditCase && isCreditDeskEmail(actorEmail));
+    if (isCreditAgreementCase(existing)) {
+      return res.status(404).json({ error: 'תיק לא נמצא' });
+    }
+    const allowed = isSuperAdminEmail(actorEmail);
     if (!allowed) {
       return res.status(403).json({
-        error: creditCase
-          ? 'רק מנהל המערכת הראשי ויוד גרונברג יכולים להסיר לקוח אשראי'
-          : 'רק מנהל המערכת הראשי יכול להסיר תיקים',
+        error: 'רק מנהל המערכת הראשי יכול להסיר תיקים',
       });
     }
     /** מחיקה אידמפוטנטית – אם התיק כבר לא קיים, עדיין 200 כדי שלא ייתקעו הלקוח / לחיצה כפולה */

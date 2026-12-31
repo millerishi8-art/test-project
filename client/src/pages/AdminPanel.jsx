@@ -151,6 +151,7 @@ function markAlertsShown(items) {
 const AdminPanel = () => {
   const { user: sessionUser } = useAuth();
   const canDeleteCases = sessionUser?.canDeleteCases === true;
+  const isPrimaryAdmin = sessionUser?.isPrimaryAdmin === true;
   const location = useLocation();
   const navigate = useNavigate();
   const stateTab = location.state?.tab;
@@ -170,6 +171,7 @@ const AdminPanel = () => {
   const [statusUpdatingId, setStatusUpdatingId] = useState(null);
   const [successMessage, setSuccessMessage] = useState('');
   const [casesPanelUserId, setCasesPanelUserId] = useState(null);
+  const [staffRoleBusyId, setStaffRoleBusyId] = useState(null);
   const [hraModalCase, setHraModalCase] = useState(null);
   const [statusModalCase, setStatusModalCase] = useState(null);
   const [caseSearch, setCaseSearch] = useState('');
@@ -313,6 +315,27 @@ const AdminPanel = () => {
   const dismissRenewalAlerts = () => {
     markAlertsShown(renewalAlerts);
     setRenewalAlerts([]);
+  };
+
+  const handleStaffRole = async (user, makeStaff) => {
+    if (!isPrimaryAdmin || staffRoleBusyId) return;
+    const name = user.name || user.email || 'המשתמש';
+    const confirmText = makeStaff
+      ? `להפוך את ${name} לעובד עם גישה לפאנל?`
+      : `להסיר את ${name} מהצוות?\n\nהחשבון והתיקים יישארו. לא תהיה יותר גישת מנהל או עובד.`;
+    if (!window.confirm(confirmText)) return;
+    setStaffRoleBusyId(user.id);
+    setSuccessMessage('');
+    try {
+      await axios.patch(`/admin/users/${user.id}/staff-role`, { staff: makeStaff });
+      await fetchData();
+      setSuccessMessage(makeStaff ? `${name} נוסף לצוות.` : `${name} הוסר מהצוות. החשבון נשאר כלקוח.`);
+      setTimeout(() => setSuccessMessage(''), 4000);
+    } catch (err) {
+      alert(err.response?.data?.error || 'עדכון ההרשאה נכשל');
+    } finally {
+      setStaffRoleBusyId(null);
+    }
   };
 
   const handleRemoveCase = async (caseItem) => {
@@ -534,6 +557,11 @@ const AdminPanel = () => {
 
       {mainSection === 'users' && (
         <div className="admin-table-container">
+          {isPrimaryAdmin ? (
+            <p className="admin-sub">
+              מכאן אפשר להפוך משתמש לעובד, או להסיר עובד מהצוות. החשבון והתיקים נשארים.
+            </p>
+          ) : null}
           {successMessage && (
             <div className="admin-success-message" role="alert">
               {successMessage}
@@ -590,13 +618,38 @@ const AdminPanel = () => {
                         )}
                       </td>
                       <td data-label="סטטוס">
-                        <span className={`status-badge ${user.role}`}>
-                          {(user.role || '').toLowerCase() === 'admin' ? 'מנהל מערכת' : 'משתמש'}
+                        <span className={`status-badge ${user.isPrimaryAdmin || user.isStaff || (user.role || '').toLowerCase() === 'admin' ? 'admin' : 'user'}`}>
+                          {user.isPrimaryAdmin
+                            ? 'מנהל ראשי'
+                            : user.isStaff || (user.role || '').toLowerCase() === 'admin'
+                              ? 'עובד'
+                              : 'משתמש'}
                         </span>
                       </td>
                       <td data-label="פעולות">
                         <div className="admin-user-actions-stack">
-                          {(user.role || '').toLowerCase() !== 'admin' &&
+                          {isPrimaryAdmin && !user.isPrimaryAdmin ? (
+                            user.isStaff || (user.role || '').toLowerCase() === 'admin' ? (
+                              <button
+                                type="button"
+                                className="admin-staff-role-btn admin-staff-role-btn-remove"
+                                disabled={staffRoleBusyId === user.id}
+                                onClick={() => handleStaffRole(user, false)}
+                              >
+                                {staffRoleBusyId === user.id ? 'מעדכן...' : 'הסרה מהצוות'}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="admin-staff-role-btn"
+                                disabled={staffRoleBusyId === user.id}
+                                onClick={() => handleStaffRole(user, true)}
+                              >
+                                {staffRoleBusyId === user.id ? 'מעדכן...' : 'הפיכה לעובד'}
+                              </button>
+                            )
+                          ) : null}
+                          {!(user.isStaff || user.isPrimaryAdmin || (user.role || '').toLowerCase() === 'admin') &&
                           userInsuranceCases.length > 0 ? (
                             <button
                               type="button"
@@ -609,14 +662,17 @@ const AdminPanel = () => {
                                 ? 'סגור תיקים'
                                 : `ניהול תיקים (${userInsuranceCases.length})`}
                             </button>
-                          ) : (
+                          ) : null}
+                          {!isPrimaryAdmin &&
+                          !(user.isStaff || user.isPrimaryAdmin || (user.role || '').toLowerCase() === 'admin') &&
+                          userInsuranceCases.length === 0 ? (
                             <span className="admin-actions-empty">—</span>
-                          )}
+                          ) : null}
                         </div>
                       </td>
                     </tr>
                     {casesPanelUserId === user.id &&
-                    (user.role || '').toLowerCase() !== 'admin' &&
+                    !(user.isStaff || user.isPrimaryAdmin || (user.role || '').toLowerCase() === 'admin') &&
                     userInsuranceCases.length > 0 ? (
                       <tr className="admin-user-cases-expand-row">
                         <td colSpan={8}>

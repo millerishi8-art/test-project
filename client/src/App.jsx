@@ -27,9 +27,6 @@ const AdminEmployeeCases = lazy(() => import('./pages/AdminEmployeeCases'));
 const AdminStaffAgreements = lazy(() => import('./pages/AdminStaffAgreements'));
 const AdminStaff = lazy(() => import('./pages/AdminStaff'));
 const OrderCard = lazy(() => import('./pages/OrderCard'));
-const CreditAgreement = lazy(() => import('./pages/CreditAgreement'));
-const CreditAgreementPrint = lazy(() => import('./pages/CreditAgreementPrint'));
-const AdminCreditClients = lazy(() => import('./pages/AdminCreditClients'));
 const AccessibilityStatement = lazy(() => import('./pages/AccessibilityStatement'));
 
 const LoadingFallback = () => (
@@ -100,30 +97,6 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <OrderCard />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/credit-agreement"
-                element={
-                  <ProtectedRoute>
-                    <CreditAgreement />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/credit-agreement/print/:caseId"
-                element={
-                  <ProtectedRoute>
-                    <CreditAgreementPrint />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/credit-clients"
-                element={
-                  <ProtectedRoute creditDeskOnly>
-                    <AdminCreditClients />
                   </ProtectedRoute>
                 }
               />

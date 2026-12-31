@@ -14,7 +14,8 @@ import { ROLES, ERROR_MESSAGES, SUCCESS_MESSAGES, isUserRoleAdmin, normalizeUser
 import { sendVerificationCodeEmail, sendPasswordResetCodeEmail } from '../services/email.js';
 import { sendVerificationSms } from '../services/sms.js';
 import { connectToDatabase, dbErrorMessageForClient } from '../db/database.js';
-import { isSuperAdminEmail, isSecondaryAdminEmail, isAnyAdminPanelEmail, isCreditDeskEmail, canAccessInsuranceCases, canEditSubmittedFormText } from '../utils/adminEmails.js';
+import { isSuperAdminEmail, isSecondaryAdminEmail, isAnyAdminPanelEmail, isRevokedStaffEmail, canAccessInsuranceCases, canEditSubmittedFormText } from '../utils/adminEmails.js';
+import { ensureStaffAccessLoaded } from '../utils/staffAccessStore.js';
 import { secureCompare } from '../utils/auth.js';
 import { recipientBounceRisk } from '../utils/emailAddress.js';
 import {
@@ -41,9 +42,15 @@ const isDev = process.env.NODE_ENV !== 'production';
  */
 async function ensurePrivilegedAdminRoleInDb(user, loginEmail) {
   if (!user?.id) return user;
+  await ensureStaffAccessLoaded();
   const canonical = String(loginEmail || user.email || '')
     .trim()
     .toLowerCase();
+  if (canonical && isRevokedStaffEmail(canonical)) {
+    if (!isUserRoleAdmin(user.role)) return user;
+    const demoted = await updateUserById(user.id, { role: ROLES.USER });
+    return demoted || { ...user, role: ROLES.USER };
+  }
   if (!canonical || (!isSuperAdminEmail(canonical) && !isSecondaryAdminEmail(canonical))) return user;
 
   const needRole = !isUserRoleAdmin(user.role);
@@ -94,7 +101,6 @@ function applyAdminClientFlags(userOut, role, canonEmail) {
   userOut.isSecondaryAdmin = secondary;
   userOut.canDeleteCases = isUserRoleAdmin(role) && isSuperAdminEmail(e);
   userOut.canEditSubmittedText = isUserRoleAdmin(role) && canEditSubmittedFormText(e);
-  userOut.canAccessCreditClients = isUserRoleAdmin(role) && isCreditDeskEmail(e);
   userOut.canAccessClientCases = isUserRoleAdmin(role) && canAccessInsuranceCases(e);
 }
 
@@ -226,6 +232,7 @@ function phoneCodeExpiresAt() {
 
 async function ensureAdminEmailVerified(user, email) {
   if (!user?.id) return user;
+  await ensureStaffAccessLoaded();
   const canon = String(email || user.email || '')
     .trim()
     .toLowerCase();
@@ -320,6 +327,7 @@ async function provisionAppUserFromSupabaseAuth(authUser, loginEmail) {
     .toLowerCase();
   if (!email) return null;
   const meta = authUser.user_metadata && typeof authUser.user_metadata === 'object' ? authUser.user_metadata : {};
+  await ensureStaffAccessLoaded();
   const isAdmin = isAnyAdminPanelEmail(email);
   const role = isAdmin ? ROLES.ADMIN : ROLES.USER;
   const emailVerified = !!authUser.email_confirmed_at || isAdmin;
@@ -363,6 +371,7 @@ export const register = async (req, res) => {
         suggestion: bounceRisk.suggestion || null,
       });
     }
+    await ensureStaffAccessLoaded();
     const isPrivilegedAdminRegister = isAnyAdminPanelEmail(registerEmail);
 
     let existingUser = null;

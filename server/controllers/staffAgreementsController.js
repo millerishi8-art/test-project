@@ -3,18 +3,17 @@ import { readStaffAgreementMap, saveStaffAgreement } from '../models/StaffAgreem
 import {
   isSuperAdminEmail,
   getSecondaryAdminEmails,
+  isRevokedStaffEmail,
 } from '../utils/adminEmails.js';
+import { ensureStaffAccessLoaded } from '../utils/staffAccessStore.js';
 import { isUserRoleAdmin } from '../components/constants.js';
 import { getInitials } from '../utils/initials.js';
 import { buildStaffAgreementSeed } from '../data/staffAgreementSeeds.js';
 
 const STAFF_DISPLAY_NAMES = {
   'abergelyuda7@gmail.com': 'יהודה אברגל',
-  'lapidwoldenberg@gmail.com': 'לפיד וולדנברג',
   'lioranwork770@gmail.com': 'ליאור הלוי',
   'michalhezi2@gmail.com': 'מיכל',
-  'yudigruenberg@gmail.com': 'יוד גרונברג',
-  'chanakapwork@gmail.com': 'מנהלת שיחות',
   'devora5785@gmail.com': 'דבורה',
 };
 
@@ -149,7 +148,7 @@ function rosterFrom(users) {
   const seen = new Set();
   const add = (email, user) => {
     const key = String(email || '').trim().toLowerCase();
-    if (!key || seen.has(key) || isSuperAdminEmail(key)) return;
+    if (!key || seen.has(key) || isSuperAdminEmail(key) || isRevokedStaffEmail(key)) return;
     seen.add(key);
     const account = user || byEmail.get(key) || null;
     people.push({
@@ -182,6 +181,7 @@ function storedRaw(email, account, primary) {
  */
 export const listStaffAgreements = async (req, res) => {
   try {
+    await ensureStaffAccessLoaded();
     const viewer = String(req.user?.email || '').trim().toLowerCase();
     const isPrimary = isSuperAdminEmail(viewer);
     const users = await readUsers();
@@ -209,6 +209,7 @@ export const listStaffAgreements = async (req, res) => {
  */
 export const updateStaffAgreement = async (req, res) => {
   try {
+    await ensureStaffAccessLoaded();
     const viewer = String(req.user?.email || '').trim().toLowerCase();
     const isPrimary = isSuperAdminEmail(viewer);
     const email = decodeURIComponent(String(req.params.email || ''))

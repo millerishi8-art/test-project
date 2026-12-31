@@ -11,7 +11,9 @@ import {
   isSuperAdminEmail,
   isSecondaryAdminEmail,
   getSecondaryAdminEmails,
+  isRevokedStaffEmail,
 } from '../utils/adminEmails.js';
+import { ensureStaffAccessLoaded } from '../utils/staffAccessStore.js';
 import { getInitials } from '../utils/initials.js';
 import { isUserRoleAdmin } from '../components/constants.js';
 
@@ -38,11 +40,8 @@ function isEmployeeCasesTableMissing(error) {
 /** שמות תצוגה קבועים לעובדים (לא כולל מנהל ראשי) */
 const STAFF_DISPLAY_NAMES = {
   'abergelyuda7@gmail.com': 'יהודה אברגל',
-  'lapidwoldenberg@gmail.com': 'לפיד וולדנברג',
   'lioranwork770@gmail.com': 'ליאור הלוי',
   'michalhezi2@gmail.com': 'מיכל',
-  'yudigruenberg@gmail.com': 'יוד גרונברג',
-  'chanakapwork@gmail.com': 'מנהלת שיחות',
   'devora5785@gmail.com': 'דבורה',
 };
 
@@ -73,6 +72,7 @@ function enrichCase(employeeCase, user) {
  */
 export const listEmployeeCases = async (req, res) => {
   try {
+    await ensureStaffAccessLoaded();
     const [cases, users] = await Promise.all([readEmployeeCases({ includeArchived: false }), readUsers()]);
     const userById = new Map(users.map((u) => [String(u.id), u]));
     const userByEmail = new Map(
@@ -88,7 +88,7 @@ export const listEmployeeCases = async (req, res) => {
     const seenEmails = new Set();
     const addManager = (email, user) => {
       const normalized = String(email || '').trim().toLowerCase();
-      if (!normalized || seenEmails.has(normalized) || isSuperAdminEmail(normalized)) return;
+      if (!normalized || seenEmails.has(normalized) || isSuperAdminEmail(normalized) || isRevokedStaffEmail(normalized)) return;
       seenEmails.add(normalized);
       const name = staffDisplayName(normalized, user?.name || '');
       const userId = user?.id != null ? String(user.id) : null;
