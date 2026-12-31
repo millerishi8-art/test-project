@@ -6,7 +6,7 @@
 -- לא מוחק חשבונות משתמש.
 -- לא מוחק תיקי ביטוח.
 
--- 1) הורדת הרשאת מנהל משלושת העובדים לשעבר
+-- 1) הורדת הרשאת מנהל משלושת העובדים לשעבר ומהכתיב השגוי של מייל המנהל
 UPDATE public.app_users
 SET
   role = 'user',
@@ -17,7 +17,8 @@ SET
 WHERE lower(trim(COALESCE(email, data ->> 'email', ''))) IN (
   'yudigruenberg@gmail.com',
   'lapidwoldenberg@gmail.com',
-  'chanakapwork@gmail.com'
+  'chanakapwork@gmail.com',
+  'millerbituach@gmail.com'
 );
 
 -- 2) מחיקת הסכמי העבודה שלהם בלבד (הסכמים של עובדים שנשארו לא נוגעים)

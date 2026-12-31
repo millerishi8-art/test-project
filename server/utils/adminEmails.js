@@ -11,10 +11,10 @@
 export const DEFAULT_PRIMARY_ADMIN_EMAIL = 'millerbitoach@gmail.com';
 
 /**
- * כתיבים חלופיים שנחשבים גם הם מנהל־על
- * (למשל טעות כתיב) — כדי לא לכפות הרשמה מחדש.
+ * כתיב שגוי של מייל המנהל הראשי. אינו מנהל ואינו עובד.
+ * גם אם במסד role=admin, החשבון נחסם ומורד ללקוח רגיל.
  */
-export const SUPER_ADMIN_EMAIL_ALIASES = ['millerbituach@gmail.com'];
+export const REVOKED_ADMIN_ALIAS_EMAILS = ['millerbituach@gmail.com'];
 
 /**
  * עובדים לשעבר — בלי גישת מנהל או עובד.
@@ -25,6 +25,9 @@ export const FORMER_STAFF_EMAILS = [
   'lapidwoldenberg@gmail.com',
   'chanakapwork@gmail.com',
 ];
+
+/** מיילים שמורדים ונחסמים כמו עובדים לשעבר, כולל הכתיב השגוי של המנהל */
+export const DEMOTED_ACCOUNT_EMAILS = [...FORMER_STAFF_EMAILS, ...REVOKED_ADMIN_ALIAS_EMAILS];
 
 /** מנהלי משנה הקבועים בקוד — תמיד מורשים, אלא אם הוסרו מהצוות */
 export const DEFAULT_SECONDARY_ADMIN_EMAILS = [
@@ -71,13 +74,17 @@ export function getSuperAdminEmail() {
   return s.trim().toLowerCase();
 }
 
-/** כל המיילים שנחשבים מנהל־על (קנוני + aliases + ברירת מחדל) */
+/** מיילי מנהל־העל: המייל המוגדר, וברירת המחדל אם היא עדיין המנהל */
 export function getSuperAdminEmailAliases() {
   const primary = getSuperAdminEmail();
-  const extras = [DEFAULT_PRIMARY_ADMIN_EMAIL, ...SUPER_ADMIN_EMAIL_ALIASES]
-    .map(normalizeEmail)
-    .filter(Boolean);
+  const extras = [DEFAULT_PRIMARY_ADMIN_EMAIL].map(normalizeEmail).filter(Boolean);
   return [...new Set([primary, ...extras].filter(Boolean))];
+}
+
+export function isRevokedAdminAliasEmail(email) {
+  const e = normalizeEmail(email);
+  if (!e || isSuperAdminEmail(e)) return false;
+  return REVOKED_ADMIN_ALIAS_EMAILS.includes(e);
 }
 
 export function isSuperAdminEmail(email) {
@@ -90,10 +97,11 @@ export function isFormerStaffEmail(email) {
   return FORMER_STAFF_EMAILS.includes(normalizeEmail(email));
 }
 
-/** הוסר מהצוות: עובד לשעבר שלא הוחזר, או מייל שהמנהל הראשי הסיר */
+/** הוסר מהצוות: כתיב שגוי של המנהל, עובד לשעבר שלא הוחזר, או מייל שהמנהל הראשי הסיר */
 export function isRevokedStaffEmail(email) {
   const e = normalizeEmail(email);
   if (!e || isSuperAdminEmail(e)) return false;
+  if (isRevokedAdminAliasEmail(e)) return true;
   if (restoredStaffEmails.includes(e)) return false;
   if (FORMER_STAFF_EMAILS.includes(e)) return true;
   return extraRevokedEmails.includes(e);

@@ -11,7 +11,12 @@ import './loadEnv.js';
 import { connectToDatabase } from './db/database.js';
 import { getSupabaseAdmin } from './db/supabaseClient.js';
 import { findUserByEmail, updateUserById, mergeUserExtraData, findUserById } from './models/User.js';
-import { FORMER_STAFF_EMAILS, isSuperAdminEmail, getSuperAdminEmailAliases } from './utils/adminEmails.js';
+import {
+  FORMER_STAFF_EMAILS,
+  DEMOTED_ACCOUNT_EMAILS,
+  isSuperAdminEmail,
+  getSuperAdminEmailAliases,
+} from './utils/adminEmails.js';
 import { ROLES, isUserRoleAdmin } from './components/constants.js';
 import { deleteFromSupabase } from './services/supabaseStorage.js';
 import { storagePathOf } from './utils/caseMediaUrls.js';
@@ -56,10 +61,11 @@ async function run() {
 
   console.log(APPLY ? 'מצב ביצוע: השינויים ייכתבו למסד.' : 'מצב תצוגה בלבד: שום דבר לא יימחק. להרצה אמיתית הוסף --apply');
   console.log('עובדים לשעבר:', FORMER_STAFF_EMAILS.join(', '));
+  console.log('חשבונות להורדת הרשאת מנהל:', DEMOTED_ACCOUNT_EMAILS.join(', '));
   console.log('');
 
   const formerUsers = [];
-  for (const email of FORMER_STAFF_EMAILS) {
+  for (const email of DEMOTED_ACCOUNT_EMAILS) {
     const user = await findUserByEmail(email);
     formerUsers.push({ email, user });
     if (!user) {
@@ -111,7 +117,10 @@ async function run() {
     for (const row of agreementTableRows) console.log(`  - ${row.employee_email}`);
   }
 
-  const formerIds = formerUsers.map((item) => item.user?.id).filter(Boolean);
+  const formerIds = formerUsers
+    .filter((item) => FORMER_STAFF_EMAILS.includes(item.email))
+    .map((item) => item.user?.id)
+    .filter(Boolean);
   let employeeCaseRows = [];
   if (formerIds.length > 0) {
     const employeeQuery = await sb.from('employee_cases').select('id, user_id, case_number').in('user_id', formerIds);
