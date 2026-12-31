@@ -11,7 +11,40 @@ import './loadEnv.js';
 import { connectToDatabase } from './db/database.js';
 import { getSupabaseAdmin } from './db/supabaseClient.js';
 import { findUserByEmail, updateUserById, mergeUserExtraData, findUserById } from './models/User.js';
-import { FORMER_STAFF_EMAILS, isSuperAdminEmail, getSuperAdminEmailAliases } from './utils/adminEmails.js';
+import {
+  FORMER_STAFF_EMAILS,
+  DEMOTED_ACCOUNT_EMAILS,
+  isSuperAdminEmail,
+  getSuperAdminEmailAliases,
+} from './utils/adminEmails.js';
+
+async function storedEmailForId(id) {
+  const sb = getSupabaseAdmin();
+  let lastError = null;
+  for (const columns of ['email, data', 'email', 'data']) {
+    const { data, error } = await sb.from('app_users').select(columns).eq('id', id).maybeSingle();
+    if (error) {
+      lastError = error;
+      continue;
+    }
+    if (!data) return '';
+    const columnEmail = String(data.email || '').trim().toLowerCase();
+    if (columnEmail) return columnEmail;
+    const dataEmail = data.data && typeof data.data === 'object' ? data.data.email : '';
+    return String(dataEmail || '').trim().toLowerCase();
+  }
+  throw lastError || new Error(`לא ניתן לקרוא את המייל של המשתמש ${id}`);
+}
+
+async function exactAccount(email) {
+  const found = await findUserByEmail(email);
+  if (!found?.id) return null;
+  const fresh = await findUserById(found.id);
+  const stored = await storedEmailForId(found.id);
+  if (!fresh?.id || stored !== email) return null;
+  if (isSuperAdminEmail(stored)) return null;
+  return { ...fresh, email: stored };
+}
 import { ROLES, isUserRoleAdmin } from './components/constants.js';
 import { deleteFromSupabase } from './services/supabaseStorage.js';
 import { storagePathOf } from './utils/caseMediaUrls.js';
@@ -56,14 +89,15 @@ async function run() {
 
   console.log(APPLY ? 'מצב ביצוע: השינויים ייכתבו למסד.' : 'מצב תצוגה בלבד: שום דבר לא יימחק. להרצה אמיתית הוסף --apply');
   console.log('עובדים לשעבר:', FORMER_STAFF_EMAILS.join(', '));
+  console.log('חשבונות להורדת הרשאת מנהל:', DEMOTED_ACCOUNT_EMAILS.join(', '));
   console.log('');
 
   const formerUsers = [];
-  for (const email of FORMER_STAFF_EMAILS) {
-    const user = await findUserByEmail(email);
+  for (const email of DEMOTED_ACCOUNT_EMAILS) {
+    const user = await exactAccount(email);
     formerUsers.push({ email, user });
     if (!user) {
-      console.log(`- חשבון לא נמצא: ${email} (אין מה להוריד במסד; הקוד כבר חוסם את המייל)`);
+      console.log(`- חשבון לא נמצא בהתאמה מדויקת: ${email} (אין מה להוריד במסד; הקוד כבר חוסם את המייל)`);
       continue;
     }
     console.log(
@@ -111,7 +145,10 @@ async function run() {
     for (const row of agreementTableRows) console.log(`  - ${row.employee_email}`);
   }
 
-  const formerIds = formerUsers.map((item) => item.user?.id).filter(Boolean);
+  const formerIds = formerUsers
+    .filter((item) => FORMER_STAFF_EMAILS.includes(item.email))
+    .map((item) => item.user?.id)
+    .filter(Boolean);
   let employeeCaseRows = [];
   if (formerIds.length > 0) {
     const employeeQuery = await sb.from('employee_cases').select('id, user_id, case_number').in('user_id', formerIds);
